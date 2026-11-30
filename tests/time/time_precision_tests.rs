@@ -21,13 +21,13 @@ use time::Date;
 #[cfg(feature = "time")]
 use time::Month;
 #[cfg(feature = "time")]
-use time::UtcOffset;
-#[cfg(feature = "time")]
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 use time::Time;
 #[cfg(feature = "time")]
 use time::UtcDateTime;
+#[cfg(feature = "time")]
+use time::UtcOffset;
 
 fn create_test_registry() -> ValidatorRegistry {
     ValidatorRegistry::from_registrations(registrations()).expect("standard registrations are valid")
@@ -166,8 +166,7 @@ fn test_time_precision_registers_all_time_types_and_preserves_utc_offset_instant
     let date = Date::from_calendar_date(2026, Month::January, 1).unwrap();
     let local = Time::from_hms_nano(2, 0, 0, 123_456_789).unwrap();
     let utc_time = Time::from_hms_nano(0, 0, 0, 123_456_789).unwrap();
-    let offset = PrimitiveDateTime::new(date, local)
-        .assume_offset(UtcOffset::from_hms(2, 0, 0).unwrap());
+    let offset = PrimitiveDateTime::new(date, local).assume_offset(UtcOffset::from_hms(2, 0, 0).unwrap());
     let utc = PrimitiveDateTime::new(date, utc_time).assume_utc();
     let offset_instant = UtcDateTime::from(offset);
     let utc_instant = UtcDateTime::from(utc);
