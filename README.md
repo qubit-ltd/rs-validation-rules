@@ -110,13 +110,13 @@ metadata [execution support matrix](https://github.com/qubit-ltd/rs-model-metada
 `ValidatorRegistry`, even with no features enabled. Choose this when each
 registry should have an explicit lifetime and contents. The `inventory`
 feature enables process-wide static discovery through
-`ValidatorRegistry::global()` and `register_validator!` for applications that
-choose global registration.
-`try_global()?` reports initialization errors such as duplicate IDs or invalid
-descriptors; the convenience `global()` panics for those errors. If
+`ValidatorRegistry::try_global()?` and `register_validator!` for applications
+that choose global registration. It reports initialization errors such as
+duplicate IDs or invalid descriptors; the convenience `global()` panics for
+those errors. If
 initialization succeeds but an ID is missing, check that the crate is linked
 and the feature providing that rule is enabled. Binding checks the ID, input
-type, and arguments; validation then checks runtime dependencies and returns
+signature, and parameters; validation then checks runtime dependencies and returns
 `ValidationOutcome::Invalid` when a value violates the rule.
 
 For rules selected only by ID, ensure the rules crate is linked into the

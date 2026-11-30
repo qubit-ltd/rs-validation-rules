@@ -23,15 +23,15 @@ Rust 应用开发者，介绍如何在固定业务逻辑中直接调用类型化
 
 `registrations()` 提供内置动态注册项。应用可据此建立局部注册表，并自行控制
 其生命周期和内容。可选的 `inventory` feature 支持通过
-`ValidatorRegistry::global()` 进行进程级发现。
+`ValidatorRegistry::try_global()?` 进行进程级发现，并将初始化错误交给调用方；重复 ID 或非法描述符会报错，便捷方法 `global()` 在这些情况下会 panic。
 每条动态注册的内置规则只使用一个注册常量，同时供局部列表和 inventory 发现使用，因此两条路径的 ID、描述符和来源元数据保持一致。
 `ids::COLLECTION_UNIQUE` 是模型内建序列唯一性规则的稳定 ID，由
 `rs-model-metadata` 保留；该后端提供受预算控制的适配器，因此它不是动态注册项。
 
-绑定阶段会根据注册描述符检查规则 ID、输入类型和参数。
-`BoundValidator::validate` 与 `BoundValidator::validate_named` 在执行时检查实际依赖绑定。
-规则拒绝输入时返回带结构化违规信息的 `ValidationOutcome::Invalid`；运行时缺少依赖属于
-执行错误，并不表示输入值违规。
+绑定阶段会根据注册描述符检查规则 ID、输入签名和参数。
+`BoundValidator::validate` 与 `BoundValidator::validate_named` 在执行时检查依赖绑定；缺少绑定会返回
+`ExecutionErrorKind::MissingDependencyBinding`。规则拒绝输入时才返回带结构化违规信息的
+`ValidationOutcome::Invalid`。`try_global()` 会返回重复 ID 或非法描述符等初始化错误，`global()` 则会 panic。
 
 ## 实战场景：检查回调 URI
 
@@ -375,7 +375,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   scale、precision、range；上下界可包含或排除端点，规则不会舍入输入。这是有意的破坏性变更：
   旧版 `(1,0)` 会接受 `1e3`，新版拒绝。scale=2 时 `(1.23,1.24]` 非空，而 `(1.23,1.24)` 为空。
   构造时每个原始有限端点分别按 `coefficient_digits + abs(s-endpoint_scale) + 1` 检查；成本超过
-  131,072 时，在端点顺序、精度域裁剪或可行性检查前返回 `ParameterOutOfRange(min/max)`，单侧边界
+  131,072 时，在端点顺序或网格可行性检查前返回 `ParameterOutOfRange(min/max)`，单侧边界
   同样适用。该估算不包括字面量解析前的分配，也不限制验证输入大小。动态注册时，每个已声明的
   `min` 或 `max` 字符串还会单独受 131,072 个 UTF-8 字节上限约束；超长字面量会在语法扫描和
   `BigDecimal` 解析前以 `ParameterOutOfRange(min/max)` 拒绝。这个原始字符串限制与上述 131,072
@@ -477,6 +477,9 @@ use qubit_validator::ValidatorRegistry;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let registry = ValidatorRegistry::from_registrations(registrations())?;
     let rule = registry.bind(ids::TEXT_MATCHES_DEPENDENCY, InputType::Text, &[])?;
+    let missing = rule.validate_named(ValidationValue::Text("same"), &[]).unwrap_err();
+    assert_eq!(missing.kind(), qubit_validator::ExecutionErrorKind::MissingDependencyBinding);
+    assert_eq!(missing.dependency(), Some("expected"));
     let dependencies = [NamedValidationDependency::new("expected", ValidationValue::Text("same"))];
     assert_eq!(rule.validate_named(ValidationValue::Text("same"), &dependencies)?, ValidationOutcome::Valid);
     let ValidationOutcome::Invalid(violations) = rule.validate_named(ValidationValue::Text("different"), &dependencies)? else {
