@@ -487,31 +487,85 @@ fn test_decimal_small_grid_feasibility() {
         Bound::Included(value) => Some(Bound::Included(BigDecimal::from_bigint((*value).into(), 2))),
         Bound::Excluded(value) => Some(Bound::Excluded(BigDecimal::from_bigint((*value).into(), 2))),
     };
-    for scale in [0_u16, 1] {
-        let factor = 100 / 10_i32.pow(u32::from(scale));
-        for lower in &bounds {
-            for upper in &bounds {
-                let expected = (-9..=9).any(|coefficient| {
-                    let value = coefficient * factor;
-                    let above = match lower {
-                        Bound::Unbounded => true,
-                        Bound::Included(min) => value >= *min,
-                        Bound::Excluded(min) => value > *min,
-                    };
-                    let below = match upper {
-                        Bound::Unbounded => true,
-                        Bound::Included(max) => value <= *max,
-                        Bound::Excluded(max) => value < *max,
-                    };
-                    above && below
-                });
-                let actual = DecimalValue::new(Some(1), scale, decimal_bound(lower), decimal_bound(upper));
-                assert_eq!(
-                    actual.is_ok(),
-                    expected,
-                    "scale={scale}, lower={lower:?}, upper={upper:?}, result={actual:?}",
-                );
+    for precision in [1_u16, 2] {
+        let max_coefficient = 10_i32.pow(u32::from(precision)) - 1;
+        for scale in 0..=precision {
+            for lower in &bounds {
+                for upper in &bounds {
+                    let expected = (-max_coefficient..=max_coefficient).any(|coefficient| {
+                        let value = BigDecimal::from_bigint(coefficient.into(), i64::from(scale));
+                        let above = match lower {
+                            Bound::Unbounded => true,
+                            Bound::Included(min) => value >= BigDecimal::from_bigint((*min).into(), 2),
+                            Bound::Excluded(min) => value > BigDecimal::from_bigint((*min).into(), 2),
+                        };
+                        let below = match upper {
+                            Bound::Unbounded => true,
+                            Bound::Included(max) => value <= BigDecimal::from_bigint((*max).into(), 2),
+                            Bound::Excluded(max) => value < BigDecimal::from_bigint((*max).into(), 2),
+                        };
+                        above && below
+                    });
+                    let actual = DecimalValue::new(
+                        Some(precision),
+                        scale,
+                        decimal_bound(lower),
+                        decimal_bound(upper),
+                    );
+                    assert_eq!(
+                        actual.is_ok(),
+                        expected,
+                        "precision={precision}, scale={scale}, lower={lower:?}, upper={upper:?}, result={actual:?}",
+                    );
+                }
             }
         }
+    }
+}
+
+#[test]
+fn test_decimal_high_precision_grid_feasibility() {
+    let cases = [
+        (Some(Bound::Included("0")), None, true),
+        (None, Some(Bound::Included("0")), true),
+        (Some(Bound::Included("-1")), Some(Bound::Included("1")), true),
+        (Some(Bound::Included("1")), Some(Bound::Included("2")), true),
+        (Some(Bound::Included("-2")), Some(Bound::Included("-1")), true),
+    ];
+    for (min, max, expected) in cases {
+        let parse_bound = |bound: Option<Bound<&str>>| {
+            bound.map(|bound| match bound {
+                Bound::Included(value) => Bound::Included(decimal(value)),
+                Bound::Excluded(value) => Bound::Excluded(decimal(value)),
+                Bound::Unbounded => Bound::Unbounded,
+            })
+        };
+        assert_eq!(
+            DecimalValue::new(Some(u16::MAX), 2, parse_bound(min), parse_bound(max)).is_ok(),
+            expected,
+            "min={min:?}, max={max:?}",
+        );
+    }
+}
+
+#[test]
+fn test_decimal_precision_boundary_grid_feasibility() {
+    for (min, max, expected) in [
+        (Some(Bound::Included("0.99")), None, true),
+        (Some(Bound::Excluded("0.99")), None, false),
+        (None, Some(Bound::Included("-0.99")), true),
+        (None, Some(Bound::Excluded("-0.99")), false),
+        (Some(Bound::Excluded("0")), None, true),
+        (None, Some(Bound::Excluded("0")), true),
+    ] {
+        let parse_bound = |bound: Option<Bound<&str>>| {
+            bound.map(|bound| match bound {
+                Bound::Included(value) => Bound::Included(decimal(value)),
+                Bound::Excluded(value) => Bound::Excluded(decimal(value)),
+                Bound::Unbounded => Bound::Unbounded,
+            })
+        };
+        let result = DecimalValue::new(Some(2), 2, parse_bound(min), parse_bound(max));
+        assert_eq!(result.is_ok(), expected, "min={min:?}, max={max:?}");
     }
 }

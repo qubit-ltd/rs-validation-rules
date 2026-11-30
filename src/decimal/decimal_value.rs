@@ -7,8 +7,6 @@
 // =============================================================================
 
 use std::ops::Bound;
-use std::str::FromStr;
-
 use bigdecimal::BigDecimal;
 use bigdecimal::RoundingMode;
 use qubit_validator::BindError;
@@ -27,7 +25,7 @@ const MAX_DECIMAL_FEASIBILITY_DIGITS: u64 = 131_072;
 /// Rejects a raw finite endpoint whose scale adjustment exceeds the budget.
 ///
 /// The estimate is `coefficient_digits + abs(scale-endpoint_scale) + 1` and is
-/// checked before comparison, precision-domain clipping, or grid feasibility
+/// checked before comparison, precision-cap checking, or grid feasibility
 /// work. Each endpoint is checked independently, including a single-sided
 /// endpoint. The limit rejects estimates above 131,072.
 ///
@@ -88,13 +86,12 @@ fn satisfies_bounds(value: &BigDecimal, min: &Option<Bound<BigDecimal>>, max: &O
 /// Determines whether the configured interval contains a value on the scale
 /// grid.
 ///
-/// The search first clips the interval to the precision domain, then rounds a
-/// candidate up from the lower bound or down from the upper bound and checks it
-/// against the original inclusive or exclusive bounds. `Ok(false)` means no
-/// representable value exists; `Err` means feasibility calculations exceeded
-/// their supported range. With no precision cap and at least one unbounded
-/// side, it returns `Ok(true)` immediately because the scale grid extends
-/// without bound in that direction.
+/// The search first accepts zero when it satisfies the original bounds.
+/// Otherwise it rounds the nearest bound toward the interval on the scale
+/// grid and checks that candidate against the original bounds and precision
+/// cap. `false` means no representable value exists. With no precision cap and
+/// at least one unbounded side, it returns `true` immediately because the
+/// scale grid extends without bound in that direction.
 ///
 /// # Parameters
 /// - `precision`: Optional maximum total precision; `None` leaves the domain
@@ -106,19 +103,14 @@ fn satisfies_bounds(value: &BigDecimal, min: &Option<Bound<BigDecimal>>, max: &O
 ///   `Some(Bound::Unbounded)` is unbounded above.
 ///
 /// # Returns
-/// Returns `Ok(true)` if a value on the scale grid lies within the interval,
-/// `Ok(false)` if no such value exists, or an error if feasibility calculations
-/// exceed the supported range.
-///
-/// # Errors
-/// Returns `ParameterOutOfRange` with `precision` if constructing the precision
-/// domain exceeds the supported calculation range.
+/// Returns `true` if a value on the scale grid lies within the interval, or
+/// `false` if no such value exists.
 fn has_representable_value(
     precision: Option<u16>,
     scale: u16,
     min: &Option<Bound<BigDecimal>>,
     max: &Option<Bound<BigDecimal>>,
-) -> Result<bool, BindError> {
+) -> bool {
     let lower = min.as_ref().and_then(|bound| match bound {
         Bound::Included(value) | Bound::Excluded(value) => Some((value, matches!(bound, Bound::Excluded(_)))),
         Bound::Unbounded => None,
@@ -129,68 +121,39 @@ fn has_representable_value(
     });
 
     if lower.is_none() && upper.is_none() {
-        return Ok(true);
+        return true;
     }
     if precision.is_none() && (lower.is_none() || upper.is_none()) {
-        return Ok(true);
+        return true;
+    }
+    let zero = BigDecimal::from(0);
+    if satisfies_bounds(&zero, min, max) {
+        return true;
     }
 
-    let precision_domain = precision
-        .map(|precision| {
-            let digits = "9".repeat(usize::from(precision));
-            let max_coefficient = BigDecimal::from_str(&digits)
-                .map_err(|_| BindError::new(BindErrorKind::ParameterOutOfRange).with_parameter("precision"))?;
-            let (coefficient, _) = max_coefficient.into_bigint_and_scale();
-            let max_value = BigDecimal::from_bigint(coefficient, i64::from(scale));
-            Ok::<_, BindError>((-max_value.clone(), max_value))
-        })
-        .transpose()?;
-
-    if let (Some((bound, exclusive)), Some((_, domain_max))) = (lower, &precision_domain)
-        && (bound > domain_max || (exclusive && bound == domain_max))
+    let (bound, excluded, rounding) = if let Some((bound, excluded)) = lower
+        && bound >= &zero
     {
-        return Ok(false);
-    }
-    if let (Some((bound, exclusive)), Some((domain_min, _))) = (upper, &precision_domain)
-        && (bound < domain_min || (exclusive && bound == domain_min))
-    {
-        return Ok(false);
-    }
-
-    let effective_lower = match (lower, &precision_domain) {
-        (Some((bound, _exclusive)), Some((domain_min, _))) if bound < domain_min => Some((domain_min, false)),
-        _ => lower,
-    };
-    let effective_upper = match (upper, &precision_domain) {
-        (Some((bound, _exclusive)), Some((_, domain_max))) if bound > domain_max => Some((domain_max, false)),
-        _ => upper,
-    };
-
-    let quantum = BigDecimal::from_bigint(1.into(), i64::from(scale));
-    let mut candidate = if let Some((bound, exclusive)) = effective_lower {
-        let mut value = bound.with_scale_round(i64::from(scale), RoundingMode::Ceiling);
-        if exclusive && &value == bound {
-            value += &quantum;
-        }
-        value
-    } else if let Some((bound, exclusive)) = effective_upper {
-        let mut value = bound.with_scale_round(i64::from(scale), RoundingMode::Floor);
-        if exclusive && &value == bound {
-            value -= &quantum;
-        }
-        value
+        (bound, excluded, RoundingMode::Ceiling)
+    } else if let Some((bound, excluded)) = upper {
+        (bound, excluded, RoundingMode::Floor)
     } else {
-        BigDecimal::from(0)
+        return false;
     };
-
-    if let Some((min_value, max_value)) = precision_domain {
-        if candidate < min_value {
-            candidate = min_value;
-        } else if candidate > max_value {
-            candidate = max_value;
+    let grid_scale = i64::from(scale);
+    let mut candidate = bound.with_scale_round(grid_scale, rounding);
+    if excluded && &candidate == bound {
+        let quantum = BigDecimal::from_bigint(1.into(), grid_scale);
+        if matches!(rounding, RoundingMode::Ceiling) {
+            candidate += &quantum;
+        } else {
+            candidate -= &quantum;
         }
     }
-    Ok(satisfies_bounds(&candidate, min, max))
+    // Rounding and the optional quantum adjustment both preserve grid_scale,
+    // so decimal_digit_count() counts the candidate's actual grid coefficient.
+    satisfies_bounds(&candidate, min, max)
+        && precision.is_none_or(|cap| candidate.decimal_digit_count() <= u64::from(cap))
 }
 
 /// Validates normalized decimal scale, total precision capacity, and exact
@@ -263,10 +226,10 @@ impl DecimalValue {
     /// Zero precision reports parameter `precision`. Scale greater than
     /// `precision` reports parameter `scale`. Zero precision is reported first
     /// when both relationships fail. After scalar checks, each raw finite
-    /// endpoint is independently checked before bound ordering or
-    /// precision-domain clipping. The feasibility estimate rejects endpoint
-    /// calculations above 131,072 decimal digits; it is not a general input or
-    /// runtime resource limit. Errors do not retain endpoint values.
+    /// endpoint is independently checked before bound ordering or grid
+    /// feasibility. The feasibility estimate rejects
+    /// endpoint calculations above 131,072 decimal digits; it is not a general
+    /// input or runtime resource limit. Errors do not retain endpoint values.
     ///
     /// # Examples
     ///
@@ -314,7 +277,7 @@ impl DecimalValue {
             min.as_ref().map_or(Bound::Unbounded, borrow_bound),
             max.as_ref().map_or(Bound::Unbounded, borrow_bound),
         )?;
-        if !has_representable_value(precision, scale, &min, &max)? {
+        if !has_representable_value(precision, scale, &min, &max) {
             return Err(BindError::new(BindErrorKind::InvalidBounds));
         }
         let range = Range::new(min.unwrap_or(Bound::Unbounded), max.unwrap_or(Bound::Unbounded))?;

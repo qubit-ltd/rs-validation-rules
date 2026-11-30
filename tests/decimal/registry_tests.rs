@@ -180,6 +180,49 @@ fn test_decimal_registry_endpoint_cost_and_grid() {
         BindErrorKind::InvalidBounds,
     );
 }
+
+#[cfg(feature = "decimal")]
+#[test]
+fn test_decimal_registry_grid_feasibility_boundaries() {
+    let registry = create_test_registry();
+    let cases: [(u16, u16, Option<(&str, bool)>, Option<(&str, bool)>, bool); 11] = [
+        (u16::MAX, 2, Some(("0", true)), None, true),
+        (u16::MAX, 2, None, Some(("0", true)), true),
+        (u16::MAX, 2, Some(("-1", true)), Some(("1", true)), true),
+        (u16::MAX, 2, Some(("1", true)), Some(("2", true)), true),
+        (u16::MAX, 2, Some(("-2", true)), Some(("-1", true)), true),
+        (2, 2, Some(("0.99", true)), None, true),
+        (2, 2, Some(("0.99", false)), None, false),
+        (2, 2, None, Some(("-0.99", true)), true),
+        (2, 2, None, Some(("-0.99", false)), false),
+        (2, 2, Some(("0", false)), None, true),
+        (2, 2, None, Some(("0", false)), true),
+    ];
+    for (precision, scale, min, max, expected_valid) in cases {
+        let mut arguments = vec![
+            NamedValidationArgument::new("precision", ValidationArgument::Unsigned(u128::from(precision))),
+            NamedValidationArgument::new("scale", ValidationArgument::Unsigned(u128::from(scale))),
+        ];
+        if let Some((value, inclusive)) = min {
+            arguments.push(NamedValidationArgument::new("min", ValidationArgument::String(value)));
+            arguments.push(NamedValidationArgument::new("min_inclusive", ValidationArgument::Bool(inclusive)));
+        }
+        if let Some((value, inclusive)) = max {
+            arguments.push(NamedValidationArgument::new("max", ValidationArgument::String(value)));
+            arguments.push(NamedValidationArgument::new("max_inclusive", ValidationArgument::Bool(inclusive)));
+        }
+        let result = registry.bind(ids::DECIMAL_VALUE, InputType::of::<BigDecimal>(), &arguments);
+        assert_eq!(
+            result.is_ok(),
+            expected_valid,
+            "precision={precision}, scale={scale}, min={min:?}, max={max:?}, result={result:?}",
+        );
+        if !expected_valid {
+            assert_eq!(result.unwrap_err().kind(), BindErrorKind::InvalidBounds);
+        }
+    }
+}
+
 #[cfg(feature = "decimal")]
 #[test]
 fn test_decimal_registry_endpoint_literal_length() {
