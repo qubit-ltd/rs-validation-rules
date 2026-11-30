@@ -33,6 +33,13 @@ descriptor, and source metadata identical across both paths.
 uniqueness. It is reserved by `rs-model-metadata` and is not a dynamic
 registration because that backend supplies its own budget-aware adapter.
 
+Binding checks the rule ID, input type, and arguments against the registration.
+`BoundValidator::validate` and
+`BoundValidator::validate_named` then check runtime dependency bindings during
+execution. A rule that rejects its value returns `ValidationOutcome::Invalid`
+with structured violations; a missing runtime dependency is an execution error,
+not an invalid-value outcome.
+
 ## Scenario: Validate a Callback URI
 
 A service receives an email address and a callback URI. It wants convenient
@@ -192,9 +199,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-If a built-in ID is missing from the global registry, confirm that the `inventory`
-feature is enabled and the rules crate is linked. Also enable the feature for any
-optional rule family being used.
+Duplicate IDs and invalid registration descriptors cause registry initialization
+to return an error. `try_global()?` exposes that error; the convenience
+`global()` panics if initialization fails. If initialization succeeds but a
+built-in ID is missing, confirm that the `inventory` feature is enabled and the
+rules crate is linked. Also enable the feature for any optional rule family
+being used.
 
 ### Decimal integration example
 
@@ -273,7 +283,7 @@ Add these dependencies to `Cargo.toml`:
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
-time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
+time = { version = "^0.3.41", default-features = false, features = ["std"] }
 ```
 
 The following complete program accepts a millisecond-aligned time and rejects
@@ -320,14 +330,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+#### Time migration
+
+Version 0.2 uses types from the `time` crate in place of the Chrono types used
+by version 0.1:
+
+| Version 0.1 | Version 0.2 |
+| --- | --- |
+| `chrono::NaiveTime` | `time::Time` |
+| `chrono::NaiveDateTime` | `time::PrimitiveDateTime` |
+| `chrono::DateTime<Utc>` | `time::UtcDateTime` |
+| `birth_date(): chrono::NaiveDate` | `birth_date(): time::Date` |
+
+The stable `ids::TIME_PRECISION` identifier and precision tokens
+(`second`, `millisecond`, `microsecond`, `nanosecond`) are unchanged. A dynamic
+binding uses the input type's `TypeId`, so update its `InputType` to the new
+type. To accept an offset timestamp, call
+`OffsetDateTime::checked_to_utc()` and handle conversion failure before
+validation. `Time` does not represent leap seconds with extended nanoseconds.
+Validation remains exact: it does not round values or adjust dates.
+The [`time` tests](../tests/time/time_precision_tests.rs) show direct validation
+and dynamic binding with the `UtcDateTime` `TypeId`; the
+[`identity` parser](../src/internal/china_identity/china_identity18_structure/china_identity18_structure.rs)
+provides `birth_date(): time::Date`.
+
 ### Identity facts integration example
 
 An application may need facts encoded in an 18-character mainland China
-identity number, such as its birth date. A successful parse exposes those
+identity number, such as its birth date. Parsing checks UTF-8 byte length first;
+the accepted value must then be exactly 18-byte ASCII before digit, date, and
+checksum checks. A successful parse exposes those
 encoded facts only; the application remains responsible for identity checks
 and comparing the date with its business rules. A structural pass does not
 establish that the number was issued, that its region code is assigned, or that
-it belongs to the current holder. Inputs shorter or longer than 18 characters
+it belongs to the current holder. Inputs whose UTF-8 byte length is not 18
 fail immediately with a structure error.
 
 Add this dependency to `Cargo.toml`:

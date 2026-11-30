@@ -84,7 +84,7 @@ application must still decide which URI schemes and destinations it permits.
 | `collection::UniqueItems` | Finds the first duplicate pair with `first_duplicate_with_limit(values, max_comparisons)`; `collection::UniquePairs` exposes the shared `(first, second)` search order without comparing values. The limit caps actual `PartialEq` calls. Model execution has its own comparison budget and reserves `ids::COLLECTION_UNIQUE` for its intrinsic uniqueness rule. |
 | `decimal::DecimalValue` | With `decimal`, checks normalized scale, optional `DECIMAL(p,s)` capacity, and exact bounds without rounding. Construction and bound literals have resource limits; applications must bound runtime input size. See the [decimal contract](doc/user_guide.md#other-rule-profiles). |
 | `time::TimePrecision` | With `time`, checks exact second, millisecond, microsecond, or nanosecond resolution for `time::UtcDateTime`, `time::PrimitiveDateTime`, and `time::Time`, without rounding. |
-| `identity::ChinaIdentity18Structure` | With `china-identity`, length, body digits, calendar birth date, and checksum of an 18-character mainland China identity number. It does not establish a valid or assigned region code, issuance, or the holder's identity. |
+| `identity::ChinaIdentity18Structure` | With `china-identity`, first checks UTF-8 byte length, then requires 18-byte ASCII and validates body digits, calendar birth date, and checksum. It does not establish a valid or assigned region code, issuance, or the holder's identity. |
 
 Other built-in rules cover blank text, allowed characters, text dependencies,
 canonical UUID text, mainland China mobile-number structure, and optionally
@@ -112,6 +112,12 @@ registry should have an explicit lifetime and contents. The `inventory`
 feature enables process-wide static discovery through
 `ValidatorRegistry::global()` and `register_validator!` for applications that
 choose global registration.
+`try_global()?` reports initialization errors such as duplicate IDs or invalid
+descriptors; the convenience `global()` panics for those errors. If
+initialization succeeds but an ID is missing, check that the crate is linked
+and the feature providing that rule is enabled. Binding checks the ID, input
+type, and arguments; validation then checks runtime dependencies and returns
+`ValidationOutcome::Invalid` when a value violates the rule.
 
 For rules selected only by ID, ensure the rules crate is linked into the
 application with `use qubit_validation_rules as _;` unless another actual Rust
@@ -148,6 +154,7 @@ the format `email_ascii` and use `TextFormat::EmailAscii`.
   and feature choices.
 - [Decimal integration example](doc/user_guide.md#decimal-integration-example)
 - [Time precision integration example](doc/user_guide.md#time-precision-integration-example)
+- [Time 0.1 to 0.2 migration](doc/user_guide.md#time-migration)
 - [Identity facts integration example](doc/user_guide.md#identity-facts-integration-example)
 - Generate the API documentation locally with `cargo doc --all-features --no-deps --open`.
 - [中文文档](README.zh_CN.md)
