@@ -569,3 +569,92 @@ fn test_decimal_precision_boundary_grid_feasibility() {
         assert_eq!(result.is_ok(), expected, "min={min:?}, max={max:?}");
     }
 }
+
+#[test]
+fn test_uncapped_scale_validation_checks_range_before_coefficient_normalization() {
+    let bounded = DecimalValue::new(None, 2, None, Some(Bound::Included(decimal("2")))).unwrap();
+    let unbounded = DecimalValue::new(None, 2, None, None).unwrap();
+    for literal in [
+        "123456789012345678901234567890",
+        "-123456789012345678901234567890",
+    ] {
+        assert_eq!(
+            unbounded.validate(&decimal(literal), &()),
+            Ok(()),
+            "{literal}"
+        );
+    }
+    for (literal, expected) in [
+        ("0", Ok(())),
+        ("1.23", Ok(())),
+        ("1.2300", Ok(())),
+        ("1.234", Err(DecimalValueError::Scale)),
+        ("2.01", Err(DecimalValueError::Range)),
+    ] {
+        assert_eq!(
+            bounded.validate(&decimal(literal), &()),
+            expected,
+            "{literal}"
+        );
+    }
+    let capped = DecimalValue::new(Some(3), 2, None, Some(Bound::Included(decimal("2")))).unwrap();
+    assert_eq!(
+        capped.validate(&decimal("12.34"), &()),
+        Err(DecimalValueError::Precision)
+    );
+}
+
+#[test]
+fn test_uncapped_scale_registry_validation_and_violation_mapping() {
+    let registry = create_test_registry();
+    let bind = |precision: Option<u128>, max: Option<&'static str>| {
+        let mut args = vec![NamedValidationArgument::new(
+            "scale",
+            ValidationArgument::Unsigned(2),
+        )];
+        if let Some(precision) = precision {
+            args.push(NamedValidationArgument::new(
+                "precision",
+                ValidationArgument::Unsigned(precision),
+            ));
+        }
+        if let Some(max) = max {
+            args.push(NamedValidationArgument::new(
+                "max",
+                ValidationArgument::String(max),
+            ));
+        }
+        registry
+            .bind(ids::DECIMAL_VALUE, InputType::of::<BigDecimal>(), &args)
+            .expect("decimal rule binds")
+    };
+    let context = BoundValidationContext::new(&[]);
+    let check = |precision, max, literal, expected| {
+        let rule = bind(precision, max);
+        let outcome = rule
+            .validate(ValidationValue::Typed(&decimal(literal)), &context)
+            .expect("validation executes");
+        if expected == "valid" {
+            assert_eq!(outcome, ValidationOutcome::Valid, "{literal}");
+        } else {
+            assert_eq!(violation_code(outcome), expected, "{literal}");
+        }
+    };
+
+    for literal in [
+        "123456789012345678901234567890",
+        "-123456789012345678901234567890",
+    ] {
+        check(None, None, literal, "valid");
+    }
+    for (literal, expected) in [
+        ("0", "valid"),
+        ("1.23", "valid"),
+        ("1.2300", "valid"),
+        ("1.234", "decimal.scale"),
+        ("2.01", "decimal.range"),
+    ] {
+        check(None, Some("2"), literal, expected);
+    }
+    check(Some(3), Some("2"), "12.34", "decimal.precision");
+}

@@ -342,6 +342,13 @@ impl Validator<BigDecimal, ()> for DecimalValue {
     /// range. When multiple constraints fail, the first error in the order
     /// above is returned.
     fn validate(&self, value: &BigDecimal, _: &()) -> Result<(), Self::Error> {
+        // With no precision cap, a value whose raw fractional scale already
+        // fits cannot fail scale or precision validation. Check its range
+        // before formatting the coefficient into decimal text below.
+        if self.precision.is_none() && value.fractional_digit_count() <= i64::from(self.scale) {
+            return self.range.validate(value, &()).map_err(|_| DecimalValueError::Range);
+        }
+
         let (coefficient, exponent) = value.as_bigint_and_scale();
         let decimal_digits = coefficient.to_str_radix(10);
         let unsigned_digits = decimal_digits.strip_prefix('-').unwrap_or(&decimal_digits);
