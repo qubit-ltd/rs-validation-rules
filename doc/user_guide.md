@@ -26,19 +26,21 @@ There are two ways to use a rule:
 `registrations()` returns the built-in dynamic registrations. A registry built
 from this list is local to the application code that owns it. The optional
 `inventory` feature supports process-wide discovery through
-`ValidatorRegistry::global()`. Each dynamically registered built-in rule uses one registration
+`ValidatorRegistry::try_global()?`. Each dynamically registered built-in rule uses one registration
 constant for both the local list and inventory discovery, keeping its ID,
 descriptor, and source metadata identical across both paths.
 `ids::COLLECTION_UNIQUE` is the stable ID for model-intrinsic sequence
 uniqueness. It is reserved by `rs-model-metadata` and is not a dynamic
 registration because that backend supplies its own budget-aware adapter.
 
-Binding checks the rule ID, input type, and arguments against the registration.
-`BoundValidator::validate` and
-`BoundValidator::validate_named` then check runtime dependency bindings during
-execution. A rule that rejects its value returns `ValidationOutcome::Invalid`
-with structured violations; a missing runtime dependency is an execution error,
-not an invalid-value outcome.
+Binding checks the rule ID, input signature, and parameters against the
+registration. `BoundValidator::validate` and
+`BoundValidator::validate_named` check runtime dependency bindings during
+execution; a missing binding returns
+`ExecutionErrorKind::MissingDependencyBinding`. A rule that rejects its value
+returns `ValidationOutcome::Invalid` with structured violations. `try_global()`
+returns initialization errors such as duplicate IDs or invalid descriptors;
+`global()` panics for those errors.
 
 ## Scenario: Validate a Callback URI
 
@@ -423,7 +425,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   while `(1.23,1.24)` is empty. Construction checks every original finite
   endpoint independently using `coefficient_digits + abs(s-endpoint_scale) + 1`.
   A cost above 131,072 returns `ParameterOutOfRange(min/max)` before endpoint
-  ordering, precision-domain clipping, or feasibility checks; this also applies
+  ordering or grid-feasibility checks; this also applies
   to one-sided bounds. The estimate does not cover allocations before literal
   parsing and does not limit the size of validation inputs. For dynamic registry
   bindings, each declared `min` or `max` string is first limited to 131,072 UTF-8
@@ -545,6 +547,9 @@ use qubit_validator::ValidatorRegistry;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let registry = ValidatorRegistry::from_registrations(registrations())?;
     let rule = registry.bind(ids::TEXT_MATCHES_DEPENDENCY, InputType::Text, &[])?;
+    let missing = rule.validate_named(ValidationValue::Text("same"), &[]).unwrap_err();
+    assert_eq!(missing.kind(), qubit_validator::ExecutionErrorKind::MissingDependencyBinding);
+    assert_eq!(missing.dependency(), Some("expected"));
     let dependencies = [NamedValidationDependency::new("expected", ValidationValue::Text("same"))];
     assert_eq!(rule.validate_named(ValidationValue::Text("same"), &dependencies)?, ValidationOutcome::Valid);
     let ValidationOutcome::Invalid(violations) = rule.validate_named(ValidationValue::Text("different"), &dependencies)? else {
