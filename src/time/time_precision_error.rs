@@ -11,14 +11,14 @@
 /// # Examples
 ///
 /// ```
-/// use chrono::NaiveTime;
 /// use qubit_validation_rules::time::TemporalResolution;
 /// use qubit_validation_rules::time::TimePrecision;
 /// use qubit_validation_rules::time::TimePrecisionError;
 /// use qubit_validator::Validator;
+/// use time::Time;
 ///
 /// let rule = TimePrecision::new(TemporalResolution::Millisecond);
-/// let time = NaiveTime::from_hms_nano_opt(12, 30, 0, 123_456_000).unwrap();
+/// let time = Time::from_hms_nano(12, 30, 0, 123_456_000).unwrap();
 /// assert_eq!(rule.validate(&time, &()), Err(TimePrecisionError::Precision));
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]

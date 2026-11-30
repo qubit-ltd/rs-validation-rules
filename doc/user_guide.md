@@ -3,7 +3,7 @@
 [简体中文](user_guide.zh_CN.md) | [README](../README.md)
 
 This guide is for Rust application developers using `qubit-validation-rules`
-0.1 with `qubit-validator` 0.1. It explains how to choose typed rules for
+0.2 with `qubit-validator` 0.1. It explains how to choose typed rules for
 fixed application logic and registry rules when rule IDs or parameters come
 from configuration.
 
@@ -48,7 +48,7 @@ later.
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.1"
+qubit-validation-rules = "0.2"
 qubit-validator = "0.1"
 ```
 
@@ -145,7 +145,7 @@ Optional features add:
 | `regex` | `regex_rule::RegexMatch` and its dynamic registration |
 | `china-identity` | Typed `identity::ChinaIdentity18Structure` |
 | `decimal` | Typed `decimal::DecimalValue` and dynamic `ids::DECIMAL_VALUE` for `BigDecimal` |
-| `time` | Typed `time::TimePrecision` and dynamic `ids::TIME_PRECISION` for chrono temporal values |
+| `time` | Typed `time::TimePrecision` and dynamic `ids::TIME_PRECISION` for `time::UtcDateTime`, `time::PrimitiveDateTime`, and `time::Time` |
 
 `Range<T>` is a typed rule only. The China identity rule is also intentionally
 not included in dynamic registrations. Enable only the features the application
@@ -163,7 +163,7 @@ their corresponding feature.
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["inventory"] }
+qubit-validation-rules = { version = "0.2", features = ["inventory"] }
 qubit-validator = "0.1"
 ```
 
@@ -209,7 +209,7 @@ Add these dependencies to the application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["decimal"] }
+qubit-validation-rules = { version = "0.2", features = ["decimal"] }
 qubit-validator = "0.1"
 bigdecimal = "0.4"
 ```
@@ -271,9 +271,9 @@ Add these dependencies to `Cargo.toml`:
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["time"] }
+qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
+time = { version = "0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
 ```
 
 The following complete program accepts a millisecond-aligned time and rejects
@@ -282,7 +282,7 @@ continue; on rejection, the application chooses how to ask the caller to
 correct or explicitly convert the value.
 
 ```rust
-use chrono::NaiveTime;
+use time::Time;
 use qubit_validation_rules::ids;
 use qubit_validation_rules::registrations;
 use qubit_validation_rules::time::TemporalResolution;
@@ -299,15 +299,15 @@ use qubit_validator::ValidatorRegistry;
 use qubit_validator::ViolationParam;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let accepted = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_000_000).unwrap();
-    let rejected = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_000_001).unwrap();
+    let accepted = Time::from_hms_nano(12, 0, 0, 123_000_000).unwrap();
+    let rejected = Time::from_hms_nano(12, 0, 0, 123_000_001).unwrap();
     let typed = TimePrecision::new(TemporalResolution::Millisecond);
     typed.validate(&accepted, &())?;
     assert_eq!(typed.validate(&rejected, &()), Err(TimePrecisionError::Precision));
 
     let registry = ValidatorRegistry::from_registrations(registrations())?;
     let args = [NamedValidationArgument::new("precision", ValidationArgument::String("millisecond"))];
-    let rule = registry.bind(ids::TIME_PRECISION, InputType::of::<NaiveTime>(), &args)?;
+    let rule = registry.bind(ids::TIME_PRECISION, InputType::of::<Time>(), &args)?;
     let context = BoundValidationContext::new(&[]);
     assert_eq!(rule.validate(ValidationValue::Typed(&accepted), &context)?, ValidationOutcome::Valid);
     let ValidationOutcome::Invalid(violations) = rule.validate(ValidationValue::Typed(&rejected), &context)? else {
@@ -334,7 +334,7 @@ Add this dependency to `Cargo.toml`:
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["china-identity"] }
+qubit-validation-rules = { version = "0.2", features = ["china-identity"] }
 ```
 
 This complete program reads the encoded birth date and demonstrates the
@@ -401,12 +401,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   order is scalar relationships, `min` cost, `max` cost, endpoint ordering, then
   mathematical feasibility. Errors do not retain endpoint values.
 - `TimePrecision::new` supports `Second`, `Millisecond`, `Microsecond`, and
-  `Nanosecond` for `DateTime<Utc>`, `NaiveDateTime`, and `NaiveTime`. The
-  nanosecond component must divide evenly by the selected unit; no rounding or
-  date adjustment occurs. Chrono leap-second representations are accepted
-  according to fractional precision; the rule does not verify real-world leap
-  second dates. For example, `23:59:59` with `1_001_000_000` nanoseconds fails
-  `Second` precision and passes `Millisecond` precision.
+  `Nanosecond` for `time::UtcDateTime`, `time::PrimitiveDateTime`, and
+  `time::Time`. The nanosecond component must divide evenly by the selected
+  unit; no rounding or date adjustment occurs. `time::Time` accepts nanoseconds
+  from `0` through `999_999_999` and does not represent leap-second values with
+  extended nanoseconds.
 - `RegexMatch::new` and the `ids::TEXT_REGEX` registration accept a pattern body
   of at most 4,096 UTF-8 bytes. The approximate compiled-program size limit is 8 MiB.
   The lazy DFA transition cache is configured with an approximate capacity of 2 MiB.
@@ -455,7 +454,7 @@ The table lists the built-in dynamic registrations returned by [`registrations()
 | `COLLECTION_ITEM_COUNT` | Default | Typed `usize` | `min`, `max`: optional `Unsigned` values converted to `usize`; at least one is required and `min <= max` | None |
 | `TEXT_REGEX` | `regex` | `Text` | Required `pattern: String`, at most 4,096 UTF-8 bytes | None |
 | `DECIMAL_VALUE` | `decimal` | Typed `BigDecimal` | Required `scale: Unsigned`; optional `precision: Unsigned`; both convert to `u16`. Optional `min`/`max: String` ([syntax](#decimal-endpoint-string-syntax)) and `min_inclusive`/`max_inclusive: Bool`, each inclusivity defaulting to `true` | None |
-| `TIME_PRECISION` | `time` | Typed `DateTime<Utc>`, `NaiveDateTime`, or `NaiveTime` | Required `precision: String`: `second`, `millisecond`, `microsecond`, or `nanosecond` | None |
+| `TIME_PRECISION` | `time` | Typed `time::UtcDateTime`, `time::PrimitiveDateTime`, or `time::Time` | Required `precision: String`: `second`, `millisecond`, `microsecond`, or `nanosecond` | None |
 
 `Range<T>` and `ChinaIdentity18Structure` are typed rules without dynamic registrations. `COLLECTION_UNIQUE` is an intrinsic `rs-model-metadata` sequence rule, not a registration from this crate. Decimal parameters that pass type and range checks can still fail construction: retain the decimal syntax, endpoint-cost, input privacy, and scale-grid limits described in [Decimal rules](#other-rule-profiles).
 

@@ -16,16 +16,21 @@ use qubit_validator::ValidationValue;
 use qubit_validator::Validator;
 use qubit_validator::ValidatorRegistry;
 use qubit_validator::ViolationParam;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::OffsetDateTime;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 
 fn create_test_registry() -> ValidatorRegistry {
     ValidatorRegistry::from_registrations(registrations()).expect("standard registrations are valid")
-}
-
-fn violation_code(outcome: qubit_validator::ValidationOutcome) -> String {
-    let qubit_validator::ValidationOutcome::Invalid(violations) = outcome else {
-        panic!("expected an invalid outcome, got {outcome:?}");
-    };
-    violations[0].code().as_str().to_owned()
 }
 
 #[cfg(feature = "time")]
@@ -55,44 +60,32 @@ fn assert_precision_violation(input_type: InputType, value: ValidationValue<'_>,
 
 #[cfg(feature = "time")]
 #[test]
-fn test_time_precision_violations_report_configured_precision() {
-    use chrono::DateTime;
-    use chrono::NaiveDate;
-    use chrono::NaiveTime;
-    use chrono::Utc;
+fn test_time_precision_reports_configured_precision_for_each_registered_type() {
     use qubit_validation_rules::ids;
+    use qubit_validation_rules::time::TemporalResolution;
+    use qubit_validation_rules::time::TimePrecision;
+    use qubit_validation_rules::time::TimePrecisionError;
+    use time::Month;
 
-    let time = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_456_789).unwrap();
-    let date_time = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap().and_time(time);
-    let utc: DateTime<Utc> = date_time.and_utc();
-
-    for precision in ["second", "millisecond", "microsecond"] {
-        assert_precision_violation(InputType::of::<NaiveTime>(), ValidationValue::Typed(&time), precision);
-        assert_precision_violation(
-            InputType::of::<chrono::NaiveDateTime>(),
-            ValidationValue::Typed(&date_time),
-            precision,
-        );
-        assert_precision_violation(
-            InputType::of::<DateTime<Utc>>(),
-            ValidationValue::Typed(&utc),
-            precision,
-        );
-    }
-
+    let date = Date::from_calendar_date(2026, Month::January, 1).unwrap();
+    let precise = Time::from_hms_nano(12, 0, 0, 123_456_789).unwrap();
+    let date_time = PrimitiveDateTime::new(date, precise);
+    let utc = UtcDateTime::from(date_time.assume_utc());
     let registry = create_test_registry();
-    let args = [NamedValidationArgument::new(
-        "precision",
-        ValidationArgument::String("nanosecond"),
-    )];
-    for (input_type, value) in [
-        (InputType::of::<NaiveTime>(), ValidationValue::Typed(&time)),
-        (
-            InputType::of::<chrono::NaiveDateTime>(),
-            ValidationValue::Typed(&date_time),
-        ),
-        (InputType::of::<DateTime<Utc>>(), ValidationValue::Typed(&utc)),
-    ] {
+    let values = [
+        (InputType::of::<Time>(), ValidationValue::Typed(&precise)),
+        (InputType::of::<PrimitiveDateTime>(), ValidationValue::Typed(&date_time)),
+        (InputType::of::<UtcDateTime>(), ValidationValue::Typed(&utc)),
+    ];
+
+    for (input_type, value) in values {
+        for precision in ["second", "millisecond", "microsecond"] {
+            assert_precision_violation(input_type, value, precision);
+        }
+        let args = [NamedValidationArgument::new(
+            "precision",
+            ValidationArgument::String("nanosecond"),
+        )];
         let bound = registry
             .bind(ids::TIME_PRECISION, input_type, &args)
             .expect("nanosecond precision binds");
@@ -103,101 +96,15 @@ fn test_time_precision_violations_report_configured_precision() {
             qubit_validator::ValidationOutcome::Valid
         );
     }
-}
 
-#[cfg(feature = "time")]
-#[test]
-fn test_time_precision_every_resolution_on_each_chrono_type_across_utc_day() {
-    use chrono::DateTime;
-    use chrono::NaiveDate;
-    use chrono::NaiveTime;
-    use chrono::Utc;
-    use qubit_validation_rules::time::TemporalResolution;
-    use qubit_validation_rules::time::TimePrecision;
-
-    let date = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
-    let cases = [
-        (TemporalResolution::Second, 0, true),
-        (TemporalResolution::Second, 1, false),
-        (TemporalResolution::Millisecond, 1_000_000, true),
-        (TemporalResolution::Millisecond, 1_000_001, false),
-        (TemporalResolution::Microsecond, 1_000, true),
-        (TemporalResolution::Microsecond, 1_001, false),
-        (TemporalResolution::Nanosecond, 1, true),
-    ];
-    for (resolution, nanos, accepted) in cases {
-        let time = NaiveTime::from_hms_nano_opt(0, 0, 0, nanos).unwrap();
-        let naive = date.and_time(time);
-        let utc: DateTime<Utc> = naive.and_utc();
-        let rule = TimePrecision::new(resolution);
-        assert_eq!(rule.validate(&time, &()).is_ok(), accepted);
-        assert_eq!(rule.validate(&naive, &()).is_ok(), accepted);
-        assert_eq!(rule.validate(&utc, &()).is_ok(), accepted);
-        let before_midnight = NaiveTime::from_hms_nano_opt(23, 59, 59, nanos).unwrap();
-        let prior_day: DateTime<Utc> = NaiveDate::from_ymd_opt(2025, 12, 31)
-            .unwrap()
-            .and_time(before_midnight)
-            .and_utc();
-        assert_eq!(rule.validate(&prior_day, &()).is_ok(), accepted);
-    }
-}
-
-#[cfg(feature = "time")]
-#[test]
-fn test_time_precision_on_all_chrono_inputs_and_registration() {
-    use chrono::DateTime;
-    use chrono::NaiveDate;
-    use chrono::NaiveTime;
-    use chrono::Utc;
-    use qubit_validation_rules::ids;
-    use qubit_validation_rules::time::TemporalResolution;
-    use qubit_validation_rules::time::TimePrecision;
-    use qubit_validation_rules::time::TimePrecisionError;
-
-    let precise = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_000_000).unwrap();
-    let second = TimePrecision::new(TemporalResolution::Second);
-    let milli = TimePrecision::new(TemporalResolution::Millisecond);
-    let micro = TimePrecision::new(TemporalResolution::Microsecond);
-    let nano = TimePrecision::new(TemporalResolution::Nanosecond);
-    assert_eq!(second.validate(&precise, &()), Err(TimePrecisionError::Precision));
-    assert_eq!(milli.validate(&precise, &()), Ok(()));
-    assert_eq!(micro.validate(&precise, &()), Ok(()));
-    assert_eq!(nano.validate(&precise, &()), Ok(()));
-    let date_time = NaiveDate::from_ymd_opt(2025, 12, 31).unwrap().and_time(precise);
-    let utc: DateTime<Utc> = date_time.and_utc();
-    assert_eq!(second.validate(&date_time, &()), Err(TimePrecisionError::Precision));
-    assert_eq!(second.validate(&utc, &()), Err(TimePrecisionError::Precision));
-    let micros = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_456_000).unwrap();
-    let nanos = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_456_789).unwrap();
-    assert_eq!(milli.validate(&micros, &()), Err(TimePrecisionError::Precision));
-    assert_eq!(micro.validate(&micros, &()), Ok(()));
-    assert_eq!(micro.validate(&nanos, &()), Err(TimePrecisionError::Precision));
-    assert_eq!(nano.validate(&nanos, &()), Ok(()));
-    let registry = create_test_registry();
+    let rule = TimePrecision::new(TemporalResolution::Second);
+    assert_eq!(rule.validate(&precise, &()), Err(TimePrecisionError::Precision));
     let args = [NamedValidationArgument::new(
-        "precision",
-        ValidationArgument::String("second"),
-    )];
-    for input in [
-        InputType::of::<NaiveTime>(),
-        InputType::of::<chrono::NaiveDateTime>(),
-        InputType::of::<DateTime<Utc>>(),
-    ] {
-        assert!(registry.bind(ids::TIME_PRECISION, input, &args).is_ok());
-    }
-    let bound = registry
-        .bind(ids::TIME_PRECISION, InputType::of::<DateTime<Utc>>(), &args)
-        .unwrap();
-    let outcome = bound
-        .validate(ValidationValue::Typed(&utc), &BoundValidationContext::new(&[]))
-        .unwrap();
-    assert_eq!(violation_code(outcome), "time.precision");
-    let invalid = [NamedValidationArgument::new(
         "precision",
         ValidationArgument::String("minute"),
     )];
     let error = registry
-        .bind(ids::TIME_PRECISION, InputType::of::<NaiveTime>(), &invalid)
+        .bind(ids::TIME_PRECISION, InputType::of::<Time>(), &args)
         .unwrap_err();
     assert_eq!(error.kind(), BindErrorKind::ParameterOutOfRange);
     assert_eq!(error.parameter(), Some("precision"));
@@ -205,79 +112,92 @@ fn test_time_precision_on_all_chrono_inputs_and_registration() {
 
 #[cfg(feature = "time")]
 #[test]
-fn test_time_precision_leap_second_matrix() {
-    use chrono::DateTime;
-    use chrono::NaiveDate;
-    use chrono::NaiveTime;
-    use chrono::Utc;
-    use qubit_validation_rules::ids;
+fn test_time_precision_checks_each_resolution_and_nanosecond_boundary() {
     use qubit_validation_rules::time::TemporalResolution;
     use qubit_validation_rules::time::TimePrecision;
     use qubit_validation_rules::time::TimePrecisionError;
 
-    let rows = [
-        (1_000_000_000, [true, true, true, true]),
-        (1_001_000_000, [false, true, true, true]),
-        (1_001_001_000, [false, false, true, true]),
-        (1_001_001_001, [false, false, false, true]),
+    let date = Date::from_calendar_date(2026, Month::January, 1).unwrap();
+    let cases = [
+        (TemporalResolution::Second, 0, true),
+        (TemporalResolution::Second, 1, false),
+        (TemporalResolution::Millisecond, 1_000_000, true),
+        (TemporalResolution::Millisecond, 1_000_001, false),
+        (TemporalResolution::Microsecond, 1_000, true),
+        (TemporalResolution::Microsecond, 1_001, false),
+        (TemporalResolution::Nanosecond, 999_999_999, true),
     ];
-    let resolutions = [
-        (TemporalResolution::Second, "second"),
-        (TemporalResolution::Millisecond, "millisecond"),
-        (TemporalResolution::Microsecond, "microsecond"),
-        (TemporalResolution::Nanosecond, "nanosecond"),
-    ];
-    let date = NaiveDate::from_ymd_opt(2016, 12, 31).unwrap();
-    let registry = create_test_registry();
 
-    for (nanos, expected) in rows {
-        // Construct directly: timestamp conversion can discard chrono's leap-second
-        // form.
-        let time = NaiveTime::from_hms_nano_opt(23, 59, 59, nanos).unwrap();
-        let naive = date.and_time(time);
-        let utc: DateTime<Utc> = naive.and_utc();
-        let values = [
-            (InputType::of::<NaiveTime>(), ValidationValue::Typed(&time)),
-            (InputType::of::<chrono::NaiveDateTime>(), ValidationValue::Typed(&naive)),
-            (InputType::of::<DateTime<Utc>>(), ValidationValue::Typed(&utc)),
-        ];
-
-        for ((resolution, token), accepted) in resolutions.into_iter().zip(expected) {
-            let rule = TimePrecision::new(resolution);
-            for result in [
-                rule.validate(&time, &()),
-                rule.validate(&naive, &()),
-                rule.validate(&utc, &()),
-            ] {
-                assert_eq!(
-                    result,
-                    if accepted {
-                        Ok(())
-                    } else {
-                        Err(TimePrecisionError::Precision)
-                    }
-                );
-            }
-
-            for (input_type, value) in values {
+    for (resolution, nanosecond, accepted) in cases {
+        let time = Time::from_hms_nano(0, 0, 0, nanosecond).unwrap();
+        let date_time = PrimitiveDateTime::new(date, time);
+        let utc = UtcDateTime::from(date_time.assume_utc());
+        let before_midnight = Time::from_hms_nano(23, 59, 59, nanosecond).unwrap();
+        let prior_date = Date::from_calendar_date(2025, Month::December, 31).unwrap();
+        let prior_day = PrimitiveDateTime::new(prior_date, before_midnight);
+        let prior_utc = UtcDateTime::from(prior_day.assume_utc());
+        let rule = TimePrecision::new(resolution);
+        for result in [
+            rule.validate(&time, &()),
+            rule.validate(&date_time, &()),
+            rule.validate(&utc, &()),
+            rule.validate(&prior_day, &()),
+            rule.validate(&prior_utc, &()),
+        ] {
+            assert_eq!(
+                result,
                 if accepted {
-                    let args = [NamedValidationArgument::new(
-                        "precision",
-                        ValidationArgument::String(token),
-                    )];
-                    let bound = registry
-                        .bind(ids::TIME_PRECISION, input_type, &args)
-                        .expect("leap-second precision binds");
-                    assert_eq!(
-                        bound
-                            .validate(value, &BoundValidationContext::new(&[]))
-                            .expect("leap-second validation succeeds"),
-                        qubit_validator::ValidationOutcome::Valid
-                    );
+                    Ok(())
                 } else {
-                    assert_precision_violation(input_type, value, token);
+                    Err(TimePrecisionError::Precision)
                 }
-            }
+            );
         }
     }
+    assert!(Time::from_hms_nano(23, 59, 59, 1_000_000_000).is_err());
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_time_precision_registers_all_time_types_and_preserves_utc_offset_instants() {
+    use qubit_validation_rules::ids;
+    use qubit_validation_rules::time::TemporalResolution;
+    use qubit_validation_rules::time::TimePrecision;
+    use time::format_description::well_known::Rfc3339;
+
+    let offset = OffsetDateTime::parse("2026-01-01T02:00:00.123456789+02:00", &Rfc3339).unwrap();
+    let utc = OffsetDateTime::parse("2026-01-01T00:00:00.123456789Z", &Rfc3339).unwrap();
+    let offset_instant = UtcDateTime::from(offset);
+    let utc_instant = UtcDateTime::from(utc);
+    assert_eq!(offset_instant, utc_instant);
+
+    let registry = create_test_registry();
+    let args = [NamedValidationArgument::new(
+        "precision",
+        ValidationArgument::String("second"),
+    )];
+    for input in [
+        InputType::of::<Time>(),
+        InputType::of::<PrimitiveDateTime>(),
+        InputType::of::<UtcDateTime>(),
+    ] {
+        assert!(registry.bind(ids::TIME_PRECISION, input, &args).is_ok());
+    }
+
+    let rule = TimePrecision::new(TemporalResolution::Second);
+    assert_eq!(rule.validate(&offset_instant, &()), rule.validate(&utc_instant, &()));
+    assert_precision_violation(
+        InputType::of::<UtcDateTime>(),
+        ValidationValue::Typed(&offset_instant),
+        "second",
+    );
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_calendar_date_rejects_invalid_values_and_applies_gregorian_leap_rules() {
+    assert!(Date::from_calendar_date(2023, Month::February, 29).is_err());
+    assert!(Date::from_calendar_date(1900, Month::February, 29).is_err());
+    assert!(Date::from_calendar_date(2000, Month::February, 29).is_ok());
+    assert!(Date::from_calendar_date(2024, Month::February, 29).is_ok());
 }

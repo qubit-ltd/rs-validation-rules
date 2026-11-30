@@ -21,7 +21,7 @@ scheme 和目标地址仍由应用决定。
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.1"
+qubit-validation-rules = "0.2"
 qubit-validator = "0.1"
 ```
 
@@ -77,7 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `collection::Range<T>` | 对可比较的值检查端点顺序及包含或排除关系；`NaN` 等无法排序的值会被拒绝。端点有序不保证离散类型中存在区间成员，例如开整数区间 `(1, 2)`；`Debug` 输出会隐藏端点值。 |
 | `collection::UniqueItems` | 通过 `first_duplicate_with_limit(values, max_comparisons)` 查找第一对重复元素；`collection::UniquePairs` 暴露共享的 `(first, second)` 搜索顺序，但不比较值。限额约束实际 `PartialEq` 调用次数。模型执行另有独立比较预算，并为内建唯一性规则保留 `ids::COLLECTION_UNIQUE`。 |
 | `decimal::DecimalValue` | 启用 `decimal` 后，检查规范化小数位数、可选 `DECIMAL(p,s)` 容量和精确边界，不会舍入。构造和边界字面量受资源限制；应用仍须限制运行时输入大小。详见[十进制规则约定](doc/user_guide.zh_CN.md#其他规则的校验范围)。 |
-| `time::TimePrecision` | 启用 `time` 后，对 `DateTime<Utc>`、`NaiveDateTime` 和 `NaiveTime` 检查精确的秒、毫秒、微秒或纳秒粒度，不做舍入。 |
+| `time::TimePrecision` | 启用 `time` 后，对 `time::UtcDateTime`、`time::PrimitiveDateTime` 和 `time::Time` 检查精确的秒、毫秒、微秒或纳秒粒度，不做舍入。 |
 | `identity::ChinaIdentity18Structure` | 启用 `china-identity` 后，检查中国大陆 18 位身份证号码的长度、主体数字、出生日期及校验位；不确认地区码有效或已分配、号码已签发，也不核实持有人身份。 |
 
 内置规则还覆盖非空白文本、允许的字符、文本依赖、标准形式 UUID 文本、
@@ -118,7 +118,7 @@ crate 被链接；若代码中已有其他实际的规则 crate 引用，则无�
 | `regex` | 增加 `regex_rule::RegexMatch` 及其动态注册项。 |
 | `china-identity` | 增加类型化规则 `identity::ChinaIdentity18Structure`，不将它动态注册。 |
 | `decimal` | 增加类型化 `decimal::DecimalValue` 及面向 `BigDecimal` 的 `ids::DECIMAL_VALUE` 注册项。 |
-| `time` | 增加类型化 `time::TimePrecision` 及面向三种 chrono 时间类型的 `ids::TIME_PRECISION` 注册项。 |
+| `time` | 增加类型化 `time::TimePrecision` 及面向 `time::UtcDateTime`、`time::PrimitiveDateTime` 和 `time::Time` 的 `ids::TIME_PRECISION` 注册项。 |
 
 `text::MatchesDependency` 用 `MatchesDependencyError::MissingDependency` 表示第零个依赖缺失或不是文本，
 用 `Mismatch` 表示两段文本不相等。注册表将真正的不相等报告为 `text.dependency_mismatch`，

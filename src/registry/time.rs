@@ -8,10 +8,6 @@
 
 use std::sync::Arc;
 
-use chrono::DateTime;
-use chrono::NaiveDateTime;
-use chrono::NaiveTime;
-use chrono::Utc;
 use qubit_validator::ArgumentReader;
 use qubit_validator::BindError;
 use qubit_validator::BindErrorKind;
@@ -29,6 +25,9 @@ use qubit_validator::ViolationParam;
 use qubit_validator::prepare_typed_validator;
 #[cfg(feature = "inventory")]
 use qubit_validator::register_validator;
+use time::PrimitiveDateTime;
+use time::Time;
+use time::UtcDateTime;
 
 use crate::time::TemporalResolution;
 use crate::time::TimePrecision;
@@ -84,7 +83,7 @@ fn precision_violation(precision: &'static str) -> ViolationDraft {
 /// binding flow reports duplicate and unknown parameters.
 fn prepare_utc(reader: &mut ArgumentReader<'_>) -> Result<Arc<dyn PreparedValidator>, BindError> {
     let (rule, precision) = read_rule(reader)?;
-    Ok(prepare_typed_validator::<DateTime<Utc>, _, _>(rule, move |_| {
+    Ok(prepare_typed_validator::<UtcDateTime, _, _>(rule, move |_| {
         precision_violation(precision)
     }))
 }
@@ -103,7 +102,7 @@ fn prepare_utc(reader: &mut ArgumentReader<'_>) -> Result<Arc<dyn PreparedValida
 /// binding flow reports duplicate and unknown parameters.
 fn prepare_date_time(reader: &mut ArgumentReader<'_>) -> Result<Arc<dyn PreparedValidator>, BindError> {
     let (rule, precision) = read_rule(reader)?;
-    Ok(prepare_typed_validator::<NaiveDateTime, _, _>(rule, move |_| {
+    Ok(prepare_typed_validator::<PrimitiveDateTime, _, _>(rule, move |_| {
         precision_violation(precision)
     }))
 }
@@ -121,15 +120,15 @@ fn prepare_date_time(reader: &mut ArgumentReader<'_>) -> Result<Arc<dyn Prepared
 /// binding flow reports duplicate and unknown parameters.
 fn prepare_time(reader: &mut ArgumentReader<'_>) -> Result<Arc<dyn PreparedValidator>, BindError> {
     let (rule, precision) = read_rule(reader)?;
-    Ok(prepare_typed_validator::<NaiveTime, _, _>(rule, move |_| {
+    Ok(prepare_typed_validator::<Time, _, _>(rule, move |_| {
         precision_violation(precision)
     }))
 }
 
-const UTC_SIG: ValidatorSignature = ValidatorSignature::new(InputType::of::<DateTime<Utc>>(), EMPTY_DEPS, prepare_utc);
+const UTC_SIG: ValidatorSignature = ValidatorSignature::new(InputType::of::<UtcDateTime>(), EMPTY_DEPS, prepare_utc);
 const DATE_TIME_SIG: ValidatorSignature =
-    ValidatorSignature::new(InputType::of::<NaiveDateTime>(), EMPTY_DEPS, prepare_date_time);
-const TIME_SIG: ValidatorSignature = ValidatorSignature::new(InputType::of::<NaiveTime>(), EMPTY_DEPS, prepare_time);
+    ValidatorSignature::new(InputType::of::<PrimitiveDateTime>(), EMPTY_DEPS, prepare_date_time);
+const TIME_SIG: ValidatorSignature = ValidatorSignature::new(InputType::of::<Time>(), EMPTY_DEPS, prepare_time);
 pub(super) static DESC_TIME: ValidatorDescriptor = ValidatorDescriptor::new(&[UTC_SIG, DATE_TIME_SIG, TIME_SIG]);
 /// Registration shared by the local and optional inventory registries.
 pub(super) const REG_TIME: ValidatorRegistration = ValidatorRegistration::new(

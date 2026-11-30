@@ -6,10 +6,9 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use std::str::from_utf8;
-
-use chrono::NaiveDate;
 use qubit_validator::Validator;
+use time::Date;
+use time::Month;
 
 use super::super::china_identity_error::ChinaIdentityError;
 use super::super::china_identity_facts::ChinaIdentityFacts;
@@ -65,9 +64,17 @@ impl ChinaIdentity18Structure {
         if !(b[17].is_ascii_digit() || matches!(b[17], b'X' | b'x')) {
             return Err(ChinaIdentityError::InvalidChecksumCharacter);
         }
-        let date = from_utf8(&b[6..14])
-            .ok()
-            .and_then(|s| NaiveDate::parse_from_str(s, "%Y%m%d").ok())
+        let year = parse_digits(&b[6..10]);
+        let month = parse_digits(&b[10..12]);
+        let day = parse_digits(&b[12..14]);
+        let date = year
+            .zip(month)
+            .zip(day)
+            .and_then(|((year, month), day)| {
+                let month = Month::try_from(u8::try_from(month).ok()?).ok()?;
+                let day = u8::try_from(day).ok()?;
+                Date::from_calendar_date(i32::from(year), month, day).ok()
+            })
             .ok_or(ChinaIdentityError::InvalidBirthDate)?;
         let sum = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
             .iter()
@@ -81,6 +88,21 @@ impl ChinaIdentity18Structure {
         }
         Ok(ChinaIdentityFacts::from_birth_date(date))
     }
+}
+
+/// Parses an ASCII digit slice as an unsigned integer.
+///
+/// # Parameters
+///
+/// * `bytes` - ASCII digits to parse.
+///
+/// # Returns
+///
+/// The parsed value, or `None` for non-digits or overflow.
+fn parse_digits(bytes: &[u8]) -> Option<u16> {
+    bytes.iter().try_fold(0_u16, |value, byte| {
+        value.checked_mul(10)?.checked_add(u16::from(byte.checked_sub(b'0')?))
+    })
 }
 
 impl Validator<str, ()> for ChinaIdentity18Structure {

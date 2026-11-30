@@ -1,6 +1,6 @@
 [package]
 name = "qubit-validation-rules"
-version = "0.1.5"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 license = "Apache-2.0"
@@ -17,15 +17,15 @@ all-features = true
 default = []
 inventory = ["qubit-validator/inventory"]
 regex = ["dep:regex"]
-china-identity = ["dep:chrono"]
+china-identity = ["dep:time"]
 decimal = ["dep:bigdecimal"]
-time = ["dep:chrono"]
+time = ["dep:time"]
 
 [dependencies]
 thiserror = "^2.0"
 fluent-uri = "^0.4"
 unicode-general-category = "^1.1"
-chrono = { version = "^0.4", default-features = false, features = ["std"], optional = true }
+time = { version = "^0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"], optional = true }
 bigdecimal = { version = "^0.4", optional = true }
 regex = { version = "^1.13", optional = true }
 qubit-validator = { version = "^0.1", default-features = false }

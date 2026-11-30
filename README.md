@@ -24,7 +24,7 @@ Add both crates to your application's `Cargo.toml` (Rust 1.94 or later):
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.1"
+qubit-validation-rules = "0.2"
 qubit-validator = "0.1"
 ```
 
@@ -83,7 +83,7 @@ application must still decide which URI schemes and destinations it permits.
 | `collection::Range<T>` | Checks ordered inclusive or exclusive endpoints for comparable values; unordered values such as `NaN` are rejected. Ordered endpoints do not guarantee that a discrete type has a value inside, for example the open integer interval `(1, 2)`. Its `Debug` output redacts endpoint values. |
 | `collection::UniqueItems` | Finds the first duplicate pair with `first_duplicate_with_limit(values, max_comparisons)`; `collection::UniquePairs` exposes the shared `(first, second)` search order without comparing values. The limit caps actual `PartialEq` calls. Model execution has its own comparison budget and reserves `ids::COLLECTION_UNIQUE` for its intrinsic uniqueness rule. |
 | `decimal::DecimalValue` | With `decimal`, checks normalized scale, optional `DECIMAL(p,s)` capacity, and exact bounds without rounding. Construction and bound literals have resource limits; applications must bound runtime input size. See the [decimal contract](doc/user_guide.md#other-rule-profiles). |
-| `time::TimePrecision` | With `time`, checks exact second, millisecond, microsecond, or nanosecond resolution for `DateTime<Utc>`, `NaiveDateTime`, and `NaiveTime`, without rounding. |
+| `time::TimePrecision` | With `time`, checks exact second, millisecond, microsecond, or nanosecond resolution for `time::UtcDateTime`, `time::PrimitiveDateTime`, and `time::Time`, without rounding. |
 | `identity::ChinaIdentity18Structure` | With `china-identity`, length, body digits, calendar birth date, and checksum of an 18-character mainland China identity number. It does not establish a valid or assigned region code, issuance, or the holder's identity. |
 
 Other built-in rules cover blank text, allowed characters, text dependencies,
@@ -133,7 +133,7 @@ and inventory because it has no dynamic registry adapter.
 | `regex` | Adds `regex_rule::RegexMatch` and its dynamic registration. |
 | `china-identity` | Adds the typed `identity::ChinaIdentity18Structure` rule; it is not dynamically registered. |
 | `decimal` | Adds the typed `decimal::DecimalValue` rule and `ids::DECIMAL_VALUE` registration for `BigDecimal`. |
-| `time` | Adds the typed `time::TimePrecision` rule and `ids::TIME_PRECISION` registration for three chrono temporal types. |
+| `time` | Adds the typed `time::TimePrecision` rule and `ids::TIME_PRECISION` registration for `time::UtcDateTime`, `time::PrimitiveDateTime`, and `time::Time`. |
 
 `text::MatchesDependency` returns `MatchesDependencyError::MissingDependency`
 when dependency slot zero is missing or is not text, and `Mismatch` when two

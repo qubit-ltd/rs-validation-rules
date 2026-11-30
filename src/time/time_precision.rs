@@ -6,12 +6,10 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use chrono::DateTime;
-use chrono::NaiveDateTime;
-use chrono::NaiveTime;
-use chrono::Timelike;
-use chrono::Utc;
 use qubit_validator::Validator;
+use time::PrimitiveDateTime;
+use time::Time;
+use time::UtcDateTime;
 
 use super::temporal_resolution::TemporalResolution;
 use super::time_precision_error::TimePrecisionError;
@@ -19,21 +17,19 @@ use super::time_precision_error::TimePrecisionError;
 /// Validates that a time value matches its declared temporal resolution.
 ///
 /// Values are checked exactly: validation does not round or alter the input.
-/// Chrono leap-second representations are accepted when their fractional
-/// nanosecond component matches the configured resolution. This rule checks
-/// precision only; it does not verify whether a leap second occurred on that
-/// date.
+/// The rule checks precision only; it does not verify whether a leap second
+/// occurred on that date.
 ///
 /// # Examples
 ///
 /// ```
-/// use chrono::NaiveTime;
 /// use qubit_validation_rules::time::TemporalResolution;
 /// use qubit_validation_rules::time::TimePrecision;
 /// use qubit_validator::Validator;
+/// use time::Time;
 ///
 /// let rule = TimePrecision::new(TemporalResolution::Millisecond);
-/// let time = NaiveTime::from_hms_nano_opt(12, 30, 0, 123_000_000).unwrap();
+/// let time = Time::from_hms_nano(12, 30, 0, 123_000_000).unwrap();
 /// assert!(rule.validate(&time, &()).is_ok());
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -89,7 +85,7 @@ impl TimePrecision {
     }
 }
 
-impl Validator<NaiveTime, ()> for TimePrecision {
+impl Validator<Time, ()> for TimePrecision {
     /// Error returned when the time has finer precision than configured.
     type Error = TimePrecisionError;
 
@@ -113,12 +109,12 @@ impl Validator<NaiveTime, ()> for TimePrecision {
     ///
     /// Returns [`TimePrecisionError::Precision`] when the nanosecond component
     /// is not divisible by the resolution unit.
-    fn validate(&self, value: &NaiveTime, _: &()) -> Result<(), Self::Error> {
+    fn validate(&self, value: &Time, _: &()) -> Result<(), Self::Error> {
         self.check(value.nanosecond())
     }
 }
 
-impl Validator<NaiveDateTime, ()> for TimePrecision {
+impl Validator<PrimitiveDateTime, ()> for TimePrecision {
     /// Error returned when the date-time has finer precision than configured.
     type Error = TimePrecisionError;
 
@@ -142,12 +138,12 @@ impl Validator<NaiveDateTime, ()> for TimePrecision {
     ///
     /// Returns [`TimePrecisionError::Precision`] when the nanosecond component
     /// is not divisible by the resolution unit.
-    fn validate(&self, value: &NaiveDateTime, _: &()) -> Result<(), Self::Error> {
+    fn validate(&self, value: &PrimitiveDateTime, _: &()) -> Result<(), Self::Error> {
         self.check(value.nanosecond())
     }
 }
 
-impl Validator<DateTime<Utc>, ()> for TimePrecision {
+impl Validator<UtcDateTime, ()> for TimePrecision {
     /// Error returned when the UTC date-time has finer precision than
     /// configured.
     type Error = TimePrecisionError;
@@ -172,7 +168,7 @@ impl Validator<DateTime<Utc>, ()> for TimePrecision {
     ///
     /// Returns [`TimePrecisionError::Precision`] when the nanosecond component
     /// is not divisible by the resolution unit.
-    fn validate(&self, value: &DateTime<Utc>, _: &()) -> Result<(), Self::Error> {
+    fn validate(&self, value: &UtcDateTime, _: &()) -> Result<(), Self::Error> {
         self.check(value.nanosecond())
     }
 }

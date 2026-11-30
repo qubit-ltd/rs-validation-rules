@@ -2,7 +2,7 @@
 
 [English](user_guide.md) | [中文 README](../README.zh_CN.md)
 
-本手册面向使用 `qubit-validation-rules` 0.1 和 `qubit-validator` 0.1 的
+本手册面向使用 `qubit-validation-rules` 0.2 和 `qubit-validator` 0.1 的
 Rust 应用开发者，介绍如何在固定业务逻辑中直接调用类型化规则，以及如何在
 规则 ID 或参数来自配置时使用注册表规则。
 
@@ -40,7 +40,7 @@ Rust 应用开发者，介绍如何在固定业务逻辑中直接调用类型化
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.1"
+qubit-validation-rules = "0.2"
 qubit-validator = "0.1"
 ```
 
@@ -132,7 +132,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `regex` | 增加 `regex_rule::RegexMatch` 及其动态注册项 |
 | `china-identity` | 增加类型化规则 `identity::ChinaIdentity18Structure` |
 | `decimal` | 增加类型化 `decimal::DecimalValue` 和面向 `BigDecimal` 的动态注册项 `ids::DECIMAL_VALUE` |
-| `time` | 增加类型化 `time::TimePrecision` 和面向 chrono 时间值的动态注册项 `ids::TIME_PRECISION` |
+| `time` | 增加类型化 `time::TimePrecision` 和面向 `time::UtcDateTime`、`time::PrimitiveDateTime`、`time::Time` 的动态注册项 `ids::TIME_PRECISION` |
 
 `Range<T>` 只作为类型化规则提供。中国大陆身份证规则也不会加入动态注册项。
 应用只需开启实际使用的 feature。`rs-model-metadata` 使用
@@ -146,7 +146,7 @@ Cargo feature 决定编译哪些规则；仅添加依赖并不能保证没有 Ru
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["inventory"] }
+qubit-validation-rules = { version = "0.2", features = ["inventory"] }
 qubit-validator = "0.1"
 ```
 
@@ -189,7 +189,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["decimal"] }
+qubit-validation-rules = { version = "0.2", features = ["decimal"] }
 qubit-validator = "0.1"
 bigdecimal = "0.4"
 ```
@@ -249,16 +249,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["time"] }
+qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
+time = { version = "0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
 ```
 
 完整示例中，毫秒对齐的时刻通过校验，多出 1 纳秒的时刻被拒绝。`Valid` 表示可以
 继续预约流程；遇到违规后，由应用决定是让调用方修正，还是依照业务规则显式转换。
 
 ```rust
-use chrono::NaiveTime;
+use time::Time;
 use qubit_validation_rules::ids;
 use qubit_validation_rules::registrations;
 use qubit_validation_rules::time::TemporalResolution;
@@ -275,15 +275,15 @@ use qubit_validator::ValidatorRegistry;
 use qubit_validator::ViolationParam;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let accepted = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_000_000).unwrap();
-    let rejected = NaiveTime::from_hms_nano_opt(12, 0, 0, 123_000_001).unwrap();
+    let accepted = Time::from_hms_nano(12, 0, 0, 123_000_000).unwrap();
+    let rejected = Time::from_hms_nano(12, 0, 0, 123_000_001).unwrap();
     let typed = TimePrecision::new(TemporalResolution::Millisecond);
     typed.validate(&accepted, &())?;
     assert_eq!(typed.validate(&rejected, &()), Err(TimePrecisionError::Precision));
 
     let registry = ValidatorRegistry::from_registrations(registrations())?;
     let args = [NamedValidationArgument::new("precision", ValidationArgument::String("millisecond"))];
-    let rule = registry.bind(ids::TIME_PRECISION, InputType::of::<NaiveTime>(), &args)?;
+    let rule = registry.bind(ids::TIME_PRECISION, InputType::of::<Time>(), &args)?;
     let context = BoundValidationContext::new(&[]);
     assert_eq!(rule.validate(ValidationValue::Typed(&accepted), &context)?, ValidationOutcome::Valid);
     let ValidationOutcome::Invalid(violations) = rule.validate(ValidationValue::Typed(&rejected), &context)? else {
@@ -307,7 +307,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.1", features = ["china-identity"] }
+qubit-validation-rules = { version = "0.2", features = ["china-identity"] }
 ```
 
 下面的完整程序读取出生日期，并展示短输入的错误。应用可以在后续业务步骤使用解析
@@ -355,10 +355,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   位端点成本限制不同，也不适用于类型化构造函数 `DecimalValue::new`。未超字节上限的字面量仍可能因
   语法、端点成本、边界顺序或网格无解而失败。随后拒绝声明刻度网格上无解
   的区间。诊断顺序为标量关系、`min` 成本、`max` 成本、端点顺序、数学可行性。错误不会保留端点值。
-- `TimePrecision::new` 对 `DateTime<Utc>`、`NaiveDateTime` 和 `NaiveTime` 支持
-  `Second`、`Millisecond`、`Microsecond`、`Nanosecond`。纳秒部分必须能被所选单位整除；
-  不舍入，也不调整日期。chrono 的闰秒表示也按其纳秒小数部分判断；本规则不核验真实闰秒日期。
-  例如，`23:59:59` 配合 `1_001_000_000` 纳秒时，秒精度拒绝，毫秒精度接受。
+- `TimePrecision::new` 对 `time::UtcDateTime`、`time::PrimitiveDateTime` 和
+  `time::Time` 支持 `Second`、`Millisecond`、`Microsecond`、`Nanosecond`。纳秒部分必须能被所选单位整除；
+  不舍入，也不调整日期。`time::Time` 仅接受 `0` 到 `999_999_999` 纳秒，不表示扩展纳秒形式的闰秒。
 - `RegexMatch::new` 和 `ids::TEXT_REGEX` 注册项接受的模式正文最多为 4,096 个 UTF-8
   字节。编译程序的近似大小上限为 8 MiB。惰性 DFA 转移缓存的近似容量配置为 2 MiB。这不是
   单条规则或整个进程的总内存上限：并发搜索可能使用多份缓存，正则引擎还会有其他内存分配。规则
@@ -396,7 +395,7 @@ punycode label 按普通 ASCII label 处理，不验证 IDNA 有效性。
 | `COLLECTION_ITEM_COUNT` | 默认 | 类型化 `usize` | `min`、`max`：可选 `Unsigned`，转换为 `usize`；至少提供一个，且 `min <= max` | 无 |
 | `TEXT_REGEX` | `regex` | `Text` | 必填 `pattern: String`，最多 4,096 个 UTF-8 字节 | 无 |
 | `DECIMAL_VALUE` | `decimal` | 类型化 `BigDecimal` | 必填 `scale: Unsigned`；可选 `precision: Unsigned`，均转为 `u16`。可选 `min`/`max: String`（[语法说明](#decimal-端点字符串语法)）与 `min_inclusive`/`max_inclusive: Bool`，包含性参数默认均为 `true` | 无 |
-| `TIME_PRECISION` | `time` | 类型化 `DateTime<Utc>`、`NaiveDateTime` 或 `NaiveTime` | 必填 `precision: String`：`second`、`millisecond`、`microsecond`、`nanosecond` 之一 | 无 |
+| `TIME_PRECISION` | `time` | 类型化 `time::UtcDateTime`、`time::PrimitiveDateTime` 或 `time::Time` | 必填 `precision: String`：`second`、`millisecond`、`microsecond`、`nanosecond` 之一 | 无 |
 
 `Range<T>` 和 `ChinaIdentity18Structure` 是类型化规则，没有动态注册项。`COLLECTION_UNIQUE` 是 `rs-model-metadata` 的内建序列规则，不由本 crate 注册。Decimal 参数即使通过类型和取值范围检查，构造仍可能失败；语法、端点成本、输入隐私和刻度网格限制见[其他规则的校验范围](#其他规则的校验范围)。
 

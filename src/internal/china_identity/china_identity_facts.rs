@@ -6,7 +6,7 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use chrono::NaiveDate;
+use time::Date;
 
 /// Facts extracted from a structurally valid identity number.
 ///
@@ -25,7 +25,7 @@ use chrono::NaiveDate;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ChinaIdentityFacts {
     /// Calendar date parsed from the identity number's birth-date digits.
-    birth_date: NaiveDate,
+    birth_date: Date,
 }
 
 impl ChinaIdentityFacts {
@@ -35,7 +35,7 @@ impl ChinaIdentityFacts {
     /// - `birth_date`: Calendar date extracted from the identity number.
     #[must_use]
     #[inline]
-    pub(super) const fn from_birth_date(birth_date: NaiveDate) -> Self {
+    pub(super) const fn from_birth_date(birth_date: Date) -> Self {
         Self { birth_date }
     }
 
@@ -45,7 +45,7 @@ impl ChinaIdentityFacts {
     /// The encoded date; it does not attest to issuance or identity.
     #[must_use]
     #[inline]
-    pub const fn birth_date(self) -> NaiveDate {
+    pub const fn birth_date(self) -> Date {
         self.birth_date
     }
 }
