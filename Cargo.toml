@@ -25,7 +25,7 @@ time = ["dep:time"]
 thiserror = "^2.0"
 fluent-uri = "^0.4"
 unicode-general-category = "^1.1"
-time = { version = "^0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"], optional = true }
+time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"], optional = true }
 bigdecimal = { version = "^0.4", optional = true }
 regex = { version = "^1.13", optional = true }
 qubit-validator = { version = "^0.1", default-features = false }

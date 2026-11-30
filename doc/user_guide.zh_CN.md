@@ -251,7 +251,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
-time = { version = "0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
+time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
 ```
 
 完整示例中，毫秒对齐的时刻通过校验，多出 1 纳秒的时刻被拒绝。`Valid` 表示可以
