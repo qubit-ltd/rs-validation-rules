@@ -100,7 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 进程级自动发现，可以启用 `inventory`，使用 `ValidatorRegistry::try_global()?` 和
 `register_validator!`。它会返回初始化错误，例如重复 ID 或非法描述符；便捷方法
 `global()` 遇到这些错误时会 panic。若初始化成功后仍找不到某个 ID，应检查规则
-crate 是否已链接，以及提供该规则的 feature 是否启用。绑定阶段检查 ID、输入类型和参数；
+crate 是否已链接，以及提供该规则的 feature 是否启用。绑定阶段检查 ID、输入签名和参数；
 执行阶段检查运行时依赖；输入不符合规则时返回 `ValidationOutcome::Invalid`。
 
 如果应用只通过字符串 ID 选择规则，应使用 `use qubit_validation_rules as _;` 确保规则

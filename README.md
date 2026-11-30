@@ -116,7 +116,7 @@ duplicate IDs or invalid descriptors; the convenience `global()` panics for
 those errors. If
 initialization succeeds but an ID is missing, check that the crate is linked
 and the feature providing that rule is enabled. Binding checks the ID, input
-type, and arguments; validation then checks runtime dependencies and returns
+signature, and parameters; validation then checks runtime dependencies and returns
 `ValidationOutcome::Invalid` when a value violates the rule.
 
 For rules selected only by ID, ensure the rules crate is linked into the
