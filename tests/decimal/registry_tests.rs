@@ -185,31 +185,170 @@ fn test_decimal_registry_endpoint_cost_and_grid() {
 #[test]
 fn test_decimal_registry_grid_feasibility_boundaries() {
     let registry = create_test_registry();
-    let cases: [(u16, u16, Option<(&str, bool)>, Option<(&str, bool)>, bool); 11] = [
-        (u16::MAX, 2, Some(("0", true)), None, true),
-        (u16::MAX, 2, None, Some(("0", true)), true),
-        (u16::MAX, 2, Some(("-1", true)), Some(("1", true)), true),
-        (u16::MAX, 2, Some(("1", true)), Some(("2", true)), true),
-        (u16::MAX, 2, Some(("-2", true)), Some(("-1", true)), true),
-        (2, 2, Some(("0.99", true)), None, true),
-        (2, 2, Some(("0.99", false)), None, false),
-        (2, 2, None, Some(("-0.99", true)), true),
-        (2, 2, None, Some(("-0.99", false)), false),
-        (2, 2, Some(("0", false)), None, true),
-        (2, 2, None, Some(("0", false)), true),
+    #[derive(Clone, Copy, Debug)]
+    struct Bound {
+        value: &'static str,
+        inclusive: bool,
+    }
+    struct Case {
+        precision: u16,
+        scale: u16,
+        min: Option<Bound>,
+        max: Option<Bound>,
+        expected_valid: bool,
+    }
+    let cases = [
+        Case {
+            precision: u16::MAX,
+            scale: 2,
+            min: Some(Bound {
+                value: "0",
+                inclusive: true,
+            }),
+            max: None,
+            expected_valid: true,
+        },
+        Case {
+            precision: u16::MAX,
+            scale: 2,
+            min: None,
+            max: Some(Bound {
+                value: "0",
+                inclusive: true,
+            }),
+            expected_valid: true,
+        },
+        Case {
+            precision: u16::MAX,
+            scale: 2,
+            min: Some(Bound {
+                value: "-1",
+                inclusive: true,
+            }),
+            max: Some(Bound {
+                value: "1",
+                inclusive: true,
+            }),
+            expected_valid: true,
+        },
+        Case {
+            precision: u16::MAX,
+            scale: 2,
+            min: Some(Bound {
+                value: "1",
+                inclusive: true,
+            }),
+            max: Some(Bound {
+                value: "2",
+                inclusive: true,
+            }),
+            expected_valid: true,
+        },
+        Case {
+            precision: u16::MAX,
+            scale: 2,
+            min: Some(Bound {
+                value: "-2",
+                inclusive: true,
+            }),
+            max: Some(Bound {
+                value: "-1",
+                inclusive: true,
+            }),
+            expected_valid: true,
+        },
+        Case {
+            precision: 2,
+            scale: 2,
+            min: Some(Bound {
+                value: "0.99",
+                inclusive: true,
+            }),
+            max: None,
+            expected_valid: true,
+        },
+        Case {
+            precision: 2,
+            scale: 2,
+            min: Some(Bound {
+                value: "0.99",
+                inclusive: false,
+            }),
+            max: None,
+            expected_valid: false,
+        },
+        Case {
+            precision: 2,
+            scale: 2,
+            min: None,
+            max: Some(Bound {
+                value: "-0.99",
+                inclusive: true,
+            }),
+            expected_valid: true,
+        },
+        Case {
+            precision: 2,
+            scale: 2,
+            min: None,
+            max: Some(Bound {
+                value: "-0.99",
+                inclusive: false,
+            }),
+            expected_valid: false,
+        },
+        Case {
+            precision: 2,
+            scale: 2,
+            min: Some(Bound {
+                value: "0",
+                inclusive: false,
+            }),
+            max: None,
+            expected_valid: true,
+        },
+        Case {
+            precision: 2,
+            scale: 2,
+            min: None,
+            max: Some(Bound {
+                value: "0",
+                inclusive: false,
+            }),
+            expected_valid: true,
+        },
     ];
-    for (precision, scale, min, max, expected_valid) in cases {
+    for Case {
+        precision,
+        scale,
+        min,
+        max,
+        expected_valid,
+    } in cases
+    {
         let mut arguments = vec![
             NamedValidationArgument::new("precision", ValidationArgument::Unsigned(u128::from(precision))),
             NamedValidationArgument::new("scale", ValidationArgument::Unsigned(u128::from(scale))),
         ];
-        if let Some((value, inclusive)) = min {
-            arguments.push(NamedValidationArgument::new("min", ValidationArgument::String(value)));
-            arguments.push(NamedValidationArgument::new("min_inclusive", ValidationArgument::Bool(inclusive)));
+        if let Some(bound) = min {
+            arguments.push(NamedValidationArgument::new(
+                "min",
+                ValidationArgument::String(bound.value),
+            ));
+            arguments.push(NamedValidationArgument::new(
+                "min_inclusive",
+                ValidationArgument::Bool(bound.inclusive),
+            ));
         }
-        if let Some((value, inclusive)) = max {
-            arguments.push(NamedValidationArgument::new("max", ValidationArgument::String(value)));
-            arguments.push(NamedValidationArgument::new("max_inclusive", ValidationArgument::Bool(inclusive)));
+        if let Some(bound) = max {
+            arguments.push(NamedValidationArgument::new(
+                "max",
+                ValidationArgument::String(bound.value),
+            ));
+            arguments.push(NamedValidationArgument::new(
+                "max_inclusive",
+                ValidationArgument::Bool(bound.inclusive),
+            ));
         }
         let result = registry.bind(ids::DECIMAL_VALUE, InputType::of::<BigDecimal>(), &arguments);
         assert_eq!(

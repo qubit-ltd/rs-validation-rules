@@ -7,6 +7,7 @@
 // =============================================================================
 
 use std::ops::Bound;
+
 use bigdecimal::BigDecimal;
 use bigdecimal::RoundingMode;
 use qubit_validator::BindError;

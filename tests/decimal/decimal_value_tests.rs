@@ -506,12 +506,7 @@ fn test_decimal_small_grid_feasibility() {
                         };
                         above && below
                     });
-                    let actual = DecimalValue::new(
-                        Some(precision),
-                        scale,
-                        decimal_bound(lower),
-                        decimal_bound(upper),
-                    );
+                    let actual = DecimalValue::new(Some(precision), scale, decimal_bound(lower), decimal_bound(upper));
                     assert_eq!(
                         actual.is_ok(),
                         expected,
@@ -574,15 +569,8 @@ fn test_decimal_precision_boundary_grid_feasibility() {
 fn test_uncapped_scale_validation_checks_range_before_coefficient_normalization() {
     let bounded = DecimalValue::new(None, 2, None, Some(Bound::Included(decimal("2")))).unwrap();
     let unbounded = DecimalValue::new(None, 2, None, None).unwrap();
-    for literal in [
-        "123456789012345678901234567890",
-        "-123456789012345678901234567890",
-    ] {
-        assert_eq!(
-            unbounded.validate(&decimal(literal), &()),
-            Ok(()),
-            "{literal}"
-        );
+    for literal in ["123456789012345678901234567890", "-123456789012345678901234567890"] {
+        assert_eq!(unbounded.validate(&decimal(literal), &()), Ok(()), "{literal}");
     }
     for (literal, expected) in [
         ("0", Ok(())),
@@ -591,11 +579,7 @@ fn test_uncapped_scale_validation_checks_range_before_coefficient_normalization(
         ("1.234", Err(DecimalValueError::Scale)),
         ("2.01", Err(DecimalValueError::Range)),
     ] {
-        assert_eq!(
-            bounded.validate(&decimal(literal), &()),
-            expected,
-            "{literal}"
-        );
+        assert_eq!(bounded.validate(&decimal(literal), &()), expected, "{literal}");
     }
     let capped = DecimalValue::new(Some(3), 2, None, Some(Bound::Included(decimal("2")))).unwrap();
     assert_eq!(
@@ -608,10 +592,7 @@ fn test_uncapped_scale_validation_checks_range_before_coefficient_normalization(
 fn test_uncapped_scale_registry_validation_and_violation_mapping() {
     let registry = create_test_registry();
     let bind = |precision: Option<u128>, max: Option<&'static str>| {
-        let mut args = vec![NamedValidationArgument::new(
-            "scale",
-            ValidationArgument::Unsigned(2),
-        )];
+        let mut args = vec![NamedValidationArgument::new("scale", ValidationArgument::Unsigned(2))];
         if let Some(precision) = precision {
             args.push(NamedValidationArgument::new(
                 "precision",
@@ -619,10 +600,7 @@ fn test_uncapped_scale_registry_validation_and_violation_mapping() {
             ));
         }
         if let Some(max) = max {
-            args.push(NamedValidationArgument::new(
-                "max",
-                ValidationArgument::String(max),
-            ));
+            args.push(NamedValidationArgument::new("max", ValidationArgument::String(max)));
         }
         registry
             .bind(ids::DECIMAL_VALUE, InputType::of::<BigDecimal>(), &args)
@@ -641,10 +619,7 @@ fn test_uncapped_scale_registry_validation_and_violation_mapping() {
         }
     };
 
-    for literal in [
-        "123456789012345678901234567890",
-        "-123456789012345678901234567890",
-    ] {
+    for literal in ["123456789012345678901234567890", "-123456789012345678901234567890"] {
         check(None, None, literal, "valid");
     }
     for (literal, expected) in [
