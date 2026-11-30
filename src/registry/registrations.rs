@@ -68,6 +68,9 @@ use super::time;
 ///     let rule = registry.bind(ids::TEXT_MATCHES_DEPENDENCY, InputType::Text, &[])?;
 ///     let dependencies = [NamedValidationDependency::new("expected", ValidationValue::Text("same"))];
 ///     assert_eq!(rule.validate_named(ValidationValue::Text("same"), &dependencies)?, ValidationOutcome::Valid);
+///     let missing = rule.validate_named(ValidationValue::Text("same"), &[]).unwrap_err();
+///     assert_eq!(missing.kind(), qubit_validator::ExecutionErrorKind::MissingDependencyBinding);
+///     assert_eq!(missing.dependency(), Some("expected"));
 ///     let ValidationOutcome::Invalid(violations) = rule.validate_named(ValidationValue::Text("different"), &dependencies)? else {
 ///         panic!("different text must be rejected");
 ///     };

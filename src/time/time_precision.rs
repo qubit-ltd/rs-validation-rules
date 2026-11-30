@@ -18,7 +18,9 @@ use super::time_precision_error::TimePrecisionError;
 ///
 /// Values are checked exactly: validation does not round or alter the input.
 /// The rule checks precision only; it does not verify whether a leap second
-/// occurred on that date.
+/// occurred on that date. The `time` crate's `Time` type also cannot represent
+/// leap seconds with extended nanoseconds, so this rule does not accept that
+/// representation.
 ///
 /// # Examples
 ///

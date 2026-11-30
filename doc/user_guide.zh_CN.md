@@ -28,6 +28,11 @@ Rust 应用开发者，介绍如何在固定业务逻辑中直接调用类型化
 `ids::COLLECTION_UNIQUE` 是模型内建序列唯一性规则的稳定 ID，由
 `rs-model-metadata` 保留；该后端提供受预算控制的适配器，因此它不是动态注册项。
 
+绑定阶段会根据注册描述符检查规则 ID、输入类型和参数。
+`BoundValidator::validate` 与 `BoundValidator::validate_named` 在执行时检查实际依赖绑定。
+规则拒绝输入时返回带结构化违规信息的 `ValidationOutcome::Invalid`；运行时缺少依赖属于
+执行错误，并不表示输入值违规。
+
 ## 实战场景：检查回调 URI
 
 服务接收邮箱地址和回调 URI。固定字段可以直接调用规则校验；如果回调规则由配置
@@ -175,8 +180,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-如果全局注册表缺少内置 ID，请确认已启用 `inventory`，并在没有其他 Rust 引用时通过
-`use qubit_validation_rules as _;` 确保规则 crate 被链接。使用可选规则族时，也要启用其对应 feature。
+重复 ID 或非法注册描述符会导致注册表初始化返回错误。`try_global()?` 会把错误交给调用方；
+便捷方法 `global()` 在初始化失败时会 panic。若初始化成功后仍缺少内置 ID，请确认已启用
+`inventory`，并在没有其他 Rust 引用时通过 `use qubit_validation_rules as _;` 确保规则 crate
+被链接。使用可选规则族时，也要启用其对应 feature。
 
 ### Decimal 接入示例
 
@@ -251,7 +258,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
-time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
+time = { version = "^0.3.41", default-features = false, features = ["std"] }
 ```
 
 完整示例中，毫秒对齐的时刻通过校验，多出 1 纳秒的时刻被拒绝。`Valid` 表示可以
@@ -296,12 +303,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+#### 时间迁移
+
+0.2 版将时间类型迁移到 `time` crate。旧版 Chrono 类型对应如下：
+
+| 0.1 版 | 0.2 版 |
+| --- | --- |
+| `chrono::NaiveTime` | `time::Time` |
+| `chrono::NaiveDateTime` | `time::PrimitiveDateTime` |
+| `chrono::DateTime<Utc>` | `time::UtcDateTime` |
+| `birth_date(): chrono::NaiveDate` | `birth_date(): time::Date` |
+
+稳定 ID `ids::TIME_PRECISION` 和精度 token（`second`、`millisecond`、`microsecond`、
+`nanosecond`）保持不变。动态绑定依赖输入类型的 `TypeId`，因此要把 `InputType` 更新为新类型。
+带偏移的时间戳可先调用 `OffsetDateTime::checked_to_utc()` 转成 UTC，并处理转换失败，再进行校验。
+`Time` 不支持用扩展纳秒表示闰秒。校验始终精确进行，不会舍入，也不会调整日期。
+[`time` 测试](../tests/time/time_precision_tests.rs)展示了对 `UtcDateTime` 的直接校验和
+动态绑定（使用该类型的 `TypeId`）；[身份证解析实现](../src/internal/china_identity/china_identity18_structure/china_identity18_structure.rs)
+提供 `birth_date(): time::Date`。
+
 ### 身份证事实接入示例
 
-应用可能需要读取 18 位身份证号码中编码的出生日期等事实。解析成功只能说明这些
-编码事实符合结构规则；后续身份核验，以及出生日期与业务日期的比较，都由应用负责。
+应用可能需要读取 18 位身份证号码中编码的出生日期等事实。解析先按 UTF-8 字节数检查长度，
+通过后还要求号码为 18 字节 ASCII，再检查数字、日期和校验码。解析成功只能说明这些编码事实
+符合结构规则；后续身份核验，以及出生日期与业务日期的比较，都由应用负责。
 结构校验通过不代表号码确由主管机构签发、地区码已实际分配或号码属于当前持有人。
-长度不足或超出 18 位时，会立即返回结构错误。
+UTF-8 字节数不是 18 时，会立即返回结构错误。
 
 在 `Cargo.toml` 添加依赖：
 

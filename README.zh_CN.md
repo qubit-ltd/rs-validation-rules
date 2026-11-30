@@ -78,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `collection::UniqueItems` | 通过 `first_duplicate_with_limit(values, max_comparisons)` 查找第一对重复元素；`collection::UniquePairs` 暴露共享的 `(first, second)` 搜索顺序，但不比较值。限额约束实际 `PartialEq` 调用次数。模型执行另有独立比较预算，并为内建唯一性规则保留 `ids::COLLECTION_UNIQUE`。 |
 | `decimal::DecimalValue` | 启用 `decimal` 后，检查规范化小数位数、可选 `DECIMAL(p,s)` 容量和精确边界，不会舍入。构造和边界字面量受资源限制；应用仍须限制运行时输入大小。详见[十进制规则约定](doc/user_guide.zh_CN.md#其他规则的校验范围)。 |
 | `time::TimePrecision` | 启用 `time` 后，对 `time::UtcDateTime`、`time::PrimitiveDateTime` 和 `time::Time` 检查精确的秒、毫秒、微秒或纳秒粒度，不做舍入。 |
-| `identity::ChinaIdentity18Structure` | 启用 `china-identity` 后，检查中国大陆 18 位身份证号码的长度、主体数字、出生日期及校验位；不确认地区码有效或已分配、号码已签发，也不核实持有人身份。 |
+| `identity::ChinaIdentity18Structure` | 启用 `china-identity` 后，先按 UTF-8 字节数检查长度，再要求输入为 18 字节 ASCII，并检查主体数字、出生日期和校验位；不确认地区码有效或已分配、号码已签发，也不核实持有人身份。 |
 
 内置规则还覆盖非空白文本、允许的字符、文本依赖、标准形式 UUID 文本、
 中国大陆手机号结构，以及可选的正则表达式。`Range<T>` 与
@@ -99,6 +99,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 局部 `ValidatorRegistry`，明确控制每个注册表的生命周期和内容。如果应用需要
 进程级自动发现，可以启用 `inventory`，使用 `ValidatorRegistry::global()` 和
 `register_validator!`。
+`try_global()?` 会返回初始化错误，例如重复 ID 或非法描述符；便捷方法
+`global()` 遇到这些错误时会 panic。若初始化成功后仍找不到某个 ID，应检查规则
+crate 是否已链接，以及提供该规则的 feature 是否启用。绑定阶段检查 ID、输入类型和参数；
+执行阶段检查运行时依赖；输入不符合规则时返回 `ValidationOutcome::Invalid`。
 
 如果应用只通过字符串 ID 选择规则，应使用 `use qubit_validation_rules as _;` 确保规则
 crate 被链接；若代码中已有其他实际的规则 crate 引用，则无需重复匿名导入。详见
@@ -131,6 +135,7 @@ crate 被链接；若代码中已有其他实际的规则 crate 引用，则无�
   feature 选择。
 - [Decimal 接入示例](doc/user_guide.zh_CN.md#decimal-接入示例)
 - [时间精度接入示例](doc/user_guide.zh_CN.md#时间精度接入示例)
+- [time 0.1 到 0.2 迁移](doc/user_guide.zh_CN.md#时间迁移)
 - [身份证事实接入示例](doc/user_guide.zh_CN.md#身份证事实接入示例)
 - 运行 `cargo doc --all-features --no-deps --open`，在本地生成并打开 API 文档。
 - [English documentation](README.md)
