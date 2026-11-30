@@ -153,16 +153,26 @@ Cargo feature 决定编译哪些规则；仅添加依赖并不能保证没有 Ru
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["inventory"] }
 qubit-validator = "0.1"
+
+[features]
+inventory = ["qubit-validation-rules/inventory"]
 ```
 
 ```rust
+#[cfg(feature = "inventory")]
 use qubit_validation_rules as _;
+#[cfg(feature = "inventory")]
 use qubit_validator::BoundValidationContext;
+#[cfg(feature = "inventory")]
 use qubit_validator::InputType;
+#[cfg(feature = "inventory")]
 use qubit_validator::ValidationOutcome;
+#[cfg(feature = "inventory")]
 use qubit_validator::ValidationValue;
+#[cfg(feature = "inventory")]
 use qubit_validator::ValidatorRegistry;
 
+#[cfg(feature = "inventory")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let registry = ValidatorRegistry::try_global()?;
     assert!(registry.get("qubit.rules.text.email_ascii").is_some());
@@ -178,12 +188,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     Ok(())
 }
+#[cfg(not(feature = "inventory"))]
+fn main() {}
 ```
 
 重复 ID 或非法注册描述符会导致注册表初始化返回错误。`try_global()?` 会把错误交给调用方；
 便捷方法 `global()` 在初始化失败时会 panic。若初始化成功后仍缺少内置 ID，请确认已启用
 `inventory`，并在没有其他 Rust 引用时通过 `use qubit_validation_rules as _;` 确保规则 crate
-被链接。使用可选规则族时，也要启用其对应 feature。
+被链接。使用可选规则族时，也要启用其对应 feature。下面的 manifest 将应用的
+`inventory` feature 映射到依赖；运行示例时请传入 `--features inventory`。
 
 ### Decimal 接入示例
 
@@ -199,28 +212,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 qubit-validation-rules = { version = "0.2", features = ["decimal"] }
 qubit-validator = "0.1"
 bigdecimal = "0.4"
+
+[features]
+decimal = ["qubit-validation-rules/decimal"]
 ```
+
+manifest 将应用的 `decimal` feature 映射到依赖；运行示例时请传入
+`--features decimal`。
 
 下面的完整程序接受 `1.2300`：末尾的零只影响表示形式，不改变数值；`1.234` 则超过
 两位小数。校验通过后，应用可以继续处理金额；校验失败时应把精度问题反馈给调用方，
 不要悄悄改写金额。
 
 ```rust
+#[cfg(feature = "decimal")]
 use bigdecimal::BigDecimal;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::decimal::DecimalValue;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::decimal::DecimalValueError;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::ids;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::registrations;
+#[cfg(feature = "decimal")]
 use qubit_validator::BoundValidationContext;
+#[cfg(feature = "decimal")]
 use qubit_validator::InputType;
+#[cfg(feature = "decimal")]
 use qubit_validator::NamedValidationArgument;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidationArgument;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidationOutcome;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidationValue;
+#[cfg(feature = "decimal")]
 use qubit_validator::Validator;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidatorRegistry;
+#[cfg(feature = "decimal")]
 use qubit_validator::ViolationParam;
 
+#[cfg(feature = "decimal")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let amount: BigDecimal = "1.2300".parse()?;
     let too_precise: BigDecimal = "1.234".parse()?;
@@ -244,6 +278,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(violations[0].params().get("scale"), Some(&ViolationParam::Unsigned(2)));
     Ok(())
 }
+#[cfg(not(feature = "decimal"))]
+fn main() {}
 ```
 
 ### 时间精度接入示例
@@ -259,28 +295,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
 time = { version = "^0.3.41", default-features = false, features = ["std"] }
+
+[features]
+time = ["qubit-validation-rules/time"]
 ```
+
+manifest 将应用的 `time` feature 映射到依赖；运行示例时请传入 `--features time`。
 
 完整示例中，毫秒对齐的时刻通过校验，多出 1 纳秒的时刻被拒绝。`Valid` 表示可以
 继续预约流程；遇到违规后，由应用决定是让调用方修正，还是依照业务规则显式转换。
 
 ```rust
+#[cfg(feature = "time")]
 use time::Time;
+#[cfg(feature = "time")]
 use qubit_validation_rules::ids;
+#[cfg(feature = "time")]
 use qubit_validation_rules::registrations;
+#[cfg(feature = "time")]
 use qubit_validation_rules::time::TemporalResolution;
+#[cfg(feature = "time")]
 use qubit_validation_rules::time::TimePrecision;
+#[cfg(feature = "time")]
 use qubit_validation_rules::time::TimePrecisionError;
+#[cfg(feature = "time")]
 use qubit_validator::BoundValidationContext;
+#[cfg(feature = "time")]
 use qubit_validator::InputType;
+#[cfg(feature = "time")]
 use qubit_validator::NamedValidationArgument;
+#[cfg(feature = "time")]
 use qubit_validator::ValidationArgument;
+#[cfg(feature = "time")]
 use qubit_validator::ValidationOutcome;
+#[cfg(feature = "time")]
 use qubit_validator::ValidationValue;
+#[cfg(feature = "time")]
 use qubit_validator::Validator;
+#[cfg(feature = "time")]
 use qubit_validator::ValidatorRegistry;
+#[cfg(feature = "time")]
 use qubit_validator::ViolationParam;
 
+#[cfg(feature = "time")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let accepted = Time::from_hms_nano(12, 0, 0, 123_000_000).unwrap();
     let rejected = Time::from_hms_nano(12, 0, 0, 123_000_001).unwrap();
@@ -301,6 +358,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(violations[0].params().get("precision"), Some(&ViolationParam::Token("millisecond")));
     Ok(())
 }
+#[cfg(not(feature = "time"))]
+fn main() {}
 ```
 
 #### 时间迁移
@@ -335,21 +394,31 @@ UTF-8 字节数不是 18 时，会立即返回结构错误。
 ```toml
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["china-identity"] }
+
+[features]
+china-identity = ["qubit-validation-rules/china-identity"]
 ```
+
+运行示例时请传入应用的 `--features china-identity` 选项。
 
 下面的完整程序读取出生日期，并展示短输入的错误。应用可以在后续业务步骤使用解析
 结果，但仍需自行完成身份核验。
 
 ```rust
+#[cfg(feature = "china-identity")]
 use qubit_validation_rules::identity::ChinaIdentity18Structure;
+#[cfg(feature = "china-identity")]
 use qubit_validation_rules::identity::ChinaIdentityError;
 
+#[cfg(feature = "china-identity")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let facts = ChinaIdentity18Structure::parse("11010519491231002X")?;
     assert_eq!(facts.birth_date().to_string(), "1949-12-31");
     assert_eq!(ChinaIdentity18Structure::parse("short"), Err(ChinaIdentityError::InvalidLength));
     Ok(())
 }
+#[cfg(not(feature = "china-identity"))]
+fn main() {}
 ```
 
 ### 其他规则的校验范围

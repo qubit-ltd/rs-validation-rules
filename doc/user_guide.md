@@ -168,22 +168,33 @@ does not guarantee that a rules crate with no Rust references is linked into
 the final application. When rules are selected only by ID, add the anonymous
 import below. If the application already has another actual Rust reference to
 the rules crate, the extra import is unnecessary. Optional rules also require
-their corresponding feature.
+their corresponding feature. The manifest below maps the application's
+`inventory` feature to the dependency; run the example with `--features inventory`.
 
 ```toml
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["inventory"] }
 qubit-validator = "0.1"
+
+[features]
+inventory = ["qubit-validation-rules/inventory"]
 ```
 
 ```rust
+#[cfg(feature = "inventory")]
 use qubit_validation_rules as _;
+#[cfg(feature = "inventory")]
 use qubit_validator::BoundValidationContext;
+#[cfg(feature = "inventory")]
 use qubit_validator::InputType;
+#[cfg(feature = "inventory")]
 use qubit_validator::ValidationOutcome;
+#[cfg(feature = "inventory")]
 use qubit_validator::ValidationValue;
+#[cfg(feature = "inventory")]
 use qubit_validator::ValidatorRegistry;
 
+#[cfg(feature = "inventory")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let registry = ValidatorRegistry::try_global()?;
     assert!(registry.get("qubit.rules.text.email_ascii").is_some());
@@ -199,6 +210,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     Ok(())
 }
+#[cfg(not(feature = "inventory"))]
+fn main() {}
 ```
 
 Duplicate IDs and invalid registration descriptors cause registry initialization
@@ -224,7 +237,13 @@ Add these dependencies to the application's `Cargo.toml`:
 qubit-validation-rules = { version = "0.2", features = ["decimal"] }
 qubit-validator = "0.1"
 bigdecimal = "0.4"
+
+[features]
+decimal = ["qubit-validation-rules/decimal"]
 ```
+
+The manifest maps the application's `decimal` feature to the dependency; run
+the example with `--features decimal`.
 
 This complete program accepts `1.2300` at scale 2 because its trailing zero is
 representational, while rejecting `1.234`. A valid outcome is the signal to
@@ -232,21 +251,36 @@ continue processing; on rejection, the application should report a precision
 problem to the caller rather than silently changing the amount.
 
 ```rust
+#[cfg(feature = "decimal")]
 use bigdecimal::BigDecimal;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::decimal::DecimalValue;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::decimal::DecimalValueError;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::ids;
+#[cfg(feature = "decimal")]
 use qubit_validation_rules::registrations;
+#[cfg(feature = "decimal")]
 use qubit_validator::BoundValidationContext;
+#[cfg(feature = "decimal")]
 use qubit_validator::InputType;
+#[cfg(feature = "decimal")]
 use qubit_validator::NamedValidationArgument;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidationArgument;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidationOutcome;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidationValue;
+#[cfg(feature = "decimal")]
 use qubit_validator::Validator;
+#[cfg(feature = "decimal")]
 use qubit_validator::ValidatorRegistry;
+#[cfg(feature = "decimal")]
 use qubit_validator::ViolationParam;
 
+#[cfg(feature = "decimal")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let amount: BigDecimal = "1.2300".parse()?;
     let too_precise: BigDecimal = "1.234".parse()?;
@@ -270,6 +304,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(violations[0].params().get("scale"), Some(&ViolationParam::Unsigned(2)));
     Ok(())
 }
+#[cfg(not(feature = "decimal"))]
+fn main() {}
 ```
 
 ### Time precision integration example
@@ -286,7 +322,13 @@ Add these dependencies to `Cargo.toml`:
 qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
 time = { version = "^0.3.41", default-features = false, features = ["std"] }
+
+[features]
+time = ["qubit-validation-rules/time"]
 ```
+
+The manifest maps the application's `time` feature to the dependency; run the
+example with `--features time`.
 
 The following complete program accepts a millisecond-aligned time and rejects
 one with an additional nanosecond. `Valid` permits the booking workflow to
@@ -294,22 +336,38 @@ continue; on rejection, the application chooses how to ask the caller to
 correct or explicitly convert the value.
 
 ```rust
+#[cfg(feature = "time")]
 use time::Time;
+#[cfg(feature = "time")]
 use qubit_validation_rules::ids;
+#[cfg(feature = "time")]
 use qubit_validation_rules::registrations;
+#[cfg(feature = "time")]
 use qubit_validation_rules::time::TemporalResolution;
+#[cfg(feature = "time")]
 use qubit_validation_rules::time::TimePrecision;
+#[cfg(feature = "time")]
 use qubit_validation_rules::time::TimePrecisionError;
+#[cfg(feature = "time")]
 use qubit_validator::BoundValidationContext;
+#[cfg(feature = "time")]
 use qubit_validator::InputType;
+#[cfg(feature = "time")]
 use qubit_validator::NamedValidationArgument;
+#[cfg(feature = "time")]
 use qubit_validator::ValidationArgument;
+#[cfg(feature = "time")]
 use qubit_validator::ValidationOutcome;
+#[cfg(feature = "time")]
 use qubit_validator::ValidationValue;
+#[cfg(feature = "time")]
 use qubit_validator::Validator;
+#[cfg(feature = "time")]
 use qubit_validator::ValidatorRegistry;
+#[cfg(feature = "time")]
 use qubit_validator::ViolationParam;
 
+#[cfg(feature = "time")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let accepted = Time::from_hms_nano(12, 0, 0, 123_000_000).unwrap();
     let rejected = Time::from_hms_nano(12, 0, 0, 123_000_001).unwrap();
@@ -330,6 +388,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(violations[0].params().get("precision"), Some(&ViolationParam::Token("millisecond")));
     Ok(())
 }
+#[cfg(not(feature = "time"))]
+fn main() {}
 ```
 
 #### Time migration
@@ -373,22 +433,32 @@ Add this dependency to `Cargo.toml`:
 ```toml
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["china-identity"] }
+
+[features]
+china-identity = ["qubit-validation-rules/china-identity"]
 ```
+
+Run the example with the application's `--features china-identity` option.
 
 This complete program reads the encoded birth date and demonstrates the
 short-input error. The application can use the parsed date in its next business
 step, but must perform any identity verification separately.
 
 ```rust
+#[cfg(feature = "china-identity")]
 use qubit_validation_rules::identity::ChinaIdentity18Structure;
+#[cfg(feature = "china-identity")]
 use qubit_validation_rules::identity::ChinaIdentityError;
 
+#[cfg(feature = "china-identity")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let facts = ChinaIdentity18Structure::parse("11010519491231002X")?;
     assert_eq!(facts.birth_date().to_string(), "1949-12-31");
     assert_eq!(ChinaIdentity18Structure::parse("short"), Err(ChinaIdentityError::InvalidLength));
     Ok(())
 }
+#[cfg(not(feature = "china-identity"))]
+fn main() {}
 ```
 
 ### Other rule profiles
