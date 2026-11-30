@@ -88,6 +88,30 @@ fn test_decimal_public_endpoint_construction_cost() {
     }
 }
 
+#[test]
+fn test_decimal_unbounded_construction_skips_precision_domain() {
+    let unbounded_forms = [
+        (None, None),
+        (Some(Bound::Unbounded), Some(Bound::Unbounded)),
+        (None, Some(Bound::Unbounded)),
+        (Some(Bound::Unbounded), None),
+    ];
+
+    for scale in [0_u16, 2] {
+        for (min, max) in unbounded_forms.clone() {
+            let rule = DecimalValue::new(Some(u16::MAX), scale, min, max)
+                .expect("unbounded interval must accept every configured scale");
+            assert_eq!(rule.validate(&decimal("0"), &()), Ok(()));
+            if scale == 2 {
+                assert_eq!(rule.validate(&decimal("0.001"), &()), Err(DecimalValueError::Scale));
+            }
+        }
+    }
+
+    let rule = DecimalValue::new(Some(3), 2, None, None).unwrap();
+    assert_eq!(rule.validate(&decimal("12"), &()), Err(DecimalValueError::Precision));
+}
+
 fn create_test_registry() -> ValidatorRegistry {
     ValidatorRegistry::from_registrations(registrations()).expect("standard registrations are valid")
 }

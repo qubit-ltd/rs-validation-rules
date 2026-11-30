@@ -36,6 +36,62 @@ fn violation_code(outcome: ValidationOutcome) -> String {
 
 #[cfg(feature = "decimal")]
 #[test]
+fn test_decimal_registry_unbounded_construction_and_validation() {
+    let registry = create_test_registry();
+    for scale in [0_u16, 2] {
+        let arguments = [
+            NamedValidationArgument::new("precision", ValidationArgument::Unsigned(u128::from(u16::MAX))),
+            NamedValidationArgument::new("scale", ValidationArgument::Unsigned(u128::from(scale))),
+        ];
+        let bound = registry
+            .bind(ids::DECIMAL_VALUE, InputType::of::<BigDecimal>(), &arguments)
+            .expect("omitted endpoints must bind at maximum precision");
+        assert_eq!(
+            bound
+                .validate(
+                    ValidationValue::Typed(&BigDecimal::from(0)),
+                    &BoundValidationContext::new(&[]),
+                )
+                .unwrap(),
+            ValidationOutcome::Valid,
+        );
+        if scale == 2 {
+            assert_eq!(
+                violation_code(
+                    bound
+                        .validate(
+                            ValidationValue::Typed(&"0.001".parse::<BigDecimal>().unwrap()),
+                            &BoundValidationContext::new(&[]),
+                        )
+                        .unwrap(),
+                ),
+                "decimal.scale",
+            );
+        }
+    }
+
+    let arguments = [
+        NamedValidationArgument::new("precision", ValidationArgument::Unsigned(3)),
+        NamedValidationArgument::new("scale", ValidationArgument::Unsigned(2)),
+    ];
+    let bound = registry
+        .bind(ids::DECIMAL_VALUE, InputType::of::<BigDecimal>(), &arguments)
+        .unwrap();
+    assert_eq!(
+        violation_code(
+            bound
+                .validate(
+                    ValidationValue::Typed(&BigDecimal::from(12)),
+                    &BoundValidationContext::new(&[]),
+                )
+                .unwrap(),
+        ),
+        "decimal.precision",
+    );
+}
+
+#[cfg(feature = "decimal")]
+#[test]
 fn test_decimal_registry_endpoint_string_syntax() {
     let registry = create_test_registry();
     let cases = [
