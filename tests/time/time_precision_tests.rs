@@ -21,7 +21,7 @@ use time::Date;
 #[cfg(feature = "time")]
 use time::Month;
 #[cfg(feature = "time")]
-use time::OffsetDateTime;
+use time::UtcOffset;
 #[cfg(feature = "time")]
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
@@ -163,10 +163,12 @@ fn test_time_precision_registers_all_time_types_and_preserves_utc_offset_instant
     use qubit_validation_rules::ids;
     use qubit_validation_rules::time::TemporalResolution;
     use qubit_validation_rules::time::TimePrecision;
-    use time::format_description::well_known::Rfc3339;
-
-    let offset = OffsetDateTime::parse("2026-01-01T02:00:00.123456789+02:00", &Rfc3339).unwrap();
-    let utc = OffsetDateTime::parse("2026-01-01T00:00:00.123456789Z", &Rfc3339).unwrap();
+    let date = Date::from_calendar_date(2026, Month::January, 1).unwrap();
+    let local = Time::from_hms_nano(2, 0, 0, 123_456_789).unwrap();
+    let utc_time = Time::from_hms_nano(0, 0, 0, 123_456_789).unwrap();
+    let offset = PrimitiveDateTime::new(date, local)
+        .assume_offset(UtcOffset::from_hms(2, 0, 0).unwrap());
+    let utc = PrimitiveDateTime::new(date, utc_time).assume_utc();
     let offset_instant = UtcDateTime::from(offset);
     let utc_instant = UtcDateTime::from(utc);
     assert_eq!(offset_instant, utc_instant);
