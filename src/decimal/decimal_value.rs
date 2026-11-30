@@ -128,6 +128,9 @@ fn has_representable_value(
         Bound::Unbounded => None,
     });
 
+    if lower.is_none() && upper.is_none() {
+        return Ok(true);
+    }
     if precision.is_none() && (lower.is_none() || upper.is_none()) {
         return Ok(true);
     }
@@ -352,8 +355,9 @@ impl Validator<BigDecimal, ()> for DecimalValue {
     /// and range constraints, in that order. The unit context is unused.
     ///
     /// Representation-only trailing fractional zeros do not count toward the
-    /// normalized scale or precision, and zero has normalized scale and
-    /// precision requirements of zero. Values are checked exactly; this method
+    /// normalized scale or precision. Zero has no integer digits and has
+    /// normalized scale zero, but required precision still includes the
+    /// configured scale. Values are checked exactly; this method
     /// does not round them. The endpoint feasibility budget used by
     /// [`DecimalValue::new`] does not limit runtime input values.
     ///
