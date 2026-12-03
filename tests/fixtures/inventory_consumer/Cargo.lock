@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "qubit-validation-rules"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fluent-uri",
  "qubit-validator",
