@@ -40,6 +40,8 @@ dependencies = [
 [[package]]
 name = "qubit-validation-rules"
 version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c74015b1d8aa47f941c4a1915b23134cf4d20d9edd2c4f70153f86b8a018896f"
 dependencies = [
  "fluent-uri",
  "qubit-validator",

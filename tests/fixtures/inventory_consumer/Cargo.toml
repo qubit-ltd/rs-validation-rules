@@ -8,4 +8,4 @@ publish = false
 
 [dependencies]
 qubit-validator = { version = "^0.1", features = ["inventory"] }
-qubit-validation-rules = { path = "../../../", features = ["inventory"], version = "^0.2" }
+qubit-validation-rules = { features = ["inventory"], version = "^0.2" }
