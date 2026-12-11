@@ -321,7 +321,7 @@ Add these dependencies to `Cargo.toml`:
 [dependencies]
 qubit-validation-rules = { version = "0.2", features = ["time"] }
 qubit-validator = "0.1"
-time = { version = "^0.3.41", default-features = false, features = ["std"] }
+time = { version = "^0.3", default-features = false, features = ["std"] }
 
 [features]
 time = ["qubit-validation-rules/time"]
