@@ -1,9 +1,17 @@
+// =============================================================================
+//    Copyright (c) 2025 - 2026 Haixing Hu.
+//
+//    SPDX-License-Identifier: Apache-2.0
+//
+//    Licensed under the Apache License, Version 2.0.
+// =============================================================================
+
+use qubit_validation_rules as _;
 use qubit_validator::BoundValidationContext;
 use qubit_validator::InputType;
 use qubit_validator::ValidationOutcome;
 use qubit_validator::ValidationValue;
 use qubit_validator::ValidatorRegistry;
-use qubit_validation_rules as _;
 
 #[test]
 fn test_inventory_registration_supports_context_validation() {
