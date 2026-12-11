@@ -12,6 +12,13 @@
       "commands": ["check", "test", "doc"],
       "defaultFeatures": false,
       "features": []
+    },
+    {
+      "name": "inventory-consumer",
+      "commands": ["test"],
+      "manifestPath": "tests/fixtures/inventory_consumer/Cargo.toml",
+      "testTargets": ["inventory_registration_tests"],
+      "defaultFeatures": false
     }
   ]
 }
