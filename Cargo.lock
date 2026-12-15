@@ -140,9 +140,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-atomic"
-version = "0.19.1"
+version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8ae637ccfde72033dcc98ac8545f405e7bbe24ce77932aa07acb737d6973a31"
+checksum = "8f459fb1971367c2e04dd039f68ed9c5a5d970f14ed367951cab0dd37b3f9767"
 dependencies = [
  "arc-swap",
  "portable-atomic",
@@ -163,9 +163,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-validator"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8be6366c2bbc7a5f3eae11067fc062be4051509b44d2d15ba5e6d3ef6c12071"
+checksum = "107379fbaf911de60cc8bad2687c13b1b57f3f436279add5fa85fc097d762c58"
 dependencies = [
  "inventory",
  "qubit-atomic",
