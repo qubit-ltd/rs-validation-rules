@@ -2,7 +2,7 @@
 
 [English](user_guide.md) | [中文 README](../README.zh_CN.md)
 
-本手册面向使用 `qubit-validation-rules` 0.2 和 `qubit-validator` 0.1 的
+本手册面向使用 `qubit-validation-rules` 0.3 和 `qubit-validator` 0.2 的
 Rust 应用开发者，介绍如何在固定业务逻辑中直接调用类型化规则，以及如何在
 规则 ID 或参数来自配置时使用注册表规则。
 
@@ -41,12 +41,12 @@ Rust 应用开发者，介绍如何在固定业务逻辑中直接调用类型化
 
 ## 安装与最小配置
 
-在应用的 manifest 中加入这两个 crate。项目要求 Rust 1.94 或更高版本。
+在应用的 manifest 中加入这两个 crate。项目要求 Rust 1.100.1 或更高版本。
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.2"
-qubit-validator = "0.1"
+qubit-validation-rules = "^0.3"
+qubit-validator = "^0.2"
 ```
 
 ## 核心工作流
@@ -151,8 +151,8 @@ Cargo feature 决定编译哪些规则；仅添加依赖并不能保证没有 Ru
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["inventory"] }
-qubit-validator = "0.1"
+qubit-validation-rules = { version = "^0.3", features = ["inventory"] }
+qubit-validator = "^0.2"
 
 [features]
 inventory = ["qubit-validation-rules/inventory"]
@@ -209,8 +209,8 @@ fn main() {}
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["decimal"] }
-qubit-validator = "0.1"
+qubit-validation-rules = { version = "^0.3", features = ["decimal"] }
+qubit-validator = "^0.2"
 bigdecimal = "0.4"
 
 [features]
@@ -292,8 +292,8 @@ fn main() {}
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["time"] }
-qubit-validator = "0.1"
+qubit-validation-rules = { version = "^0.3", features = ["time"] }
+qubit-validator = "^0.2"
 time = { version = "^0.3", default-features = false, features = ["std"] }
 
 [features]
@@ -362,25 +362,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn main() {}
 ```
 
-#### 时间迁移
-
-0.2 版将时间类型迁移到 `time` crate。旧版 Chrono 类型对应如下：
-
-| 0.1 版 | 0.2 版 |
-| --- | --- |
-| `chrono::NaiveTime` | `time::Time` |
-| `chrono::NaiveDateTime` | `time::PrimitiveDateTime` |
-| `chrono::DateTime<Utc>` | `time::UtcDateTime` |
-| `birth_date(): chrono::NaiveDate` | `birth_date(): time::Date` |
-
-稳定 ID `ids::TIME_PRECISION` 和精度 token（`second`、`millisecond`、`microsecond`、
-`nanosecond`）保持不变。动态绑定依赖输入类型的 `TypeId`，因此要把 `InputType` 更新为新类型。
-带偏移的时间戳可先调用 `OffsetDateTime::checked_to_utc()` 转成 UTC，并处理转换失败，再进行校验。
-`Time` 不支持用扩展纳秒表示闰秒。校验始终精确进行，不会舍入，也不会调整日期。
-[`time` 测试](../tests/time/time_precision_tests.rs)展示了对 `UtcDateTime` 的直接校验和
-动态绑定（使用该类型的 `TypeId`）；[身份证解析实现](../src/internal/china_identity/china_identity18_structure/china_identity18_structure.rs)
-提供 `birth_date(): time::Date`。
-
 ### 身份证事实接入示例
 
 应用可能需要读取 18 位身份证号码中编码的出生日期等事实。解析先按 UTF-8 字节数检查长度，
@@ -393,7 +374,7 @@ UTF-8 字节数不是 18 时，会立即返回结构错误。
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["china-identity"] }
+qubit-validation-rules = { version = "^0.3", features = ["china-identity"] }
 
 [features]
 china-identity = ["qubit-validation-rules/china-identity"]

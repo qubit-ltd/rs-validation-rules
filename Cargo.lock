@@ -12,10 +12,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "autocfg"
-version = "1.5.1"
+name = "arc-swap"
+version = "1.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
+dependencies = [
+ "rustversion",
+]
+
+[[package]]
+name = "autocfg"
+version = "1.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "bigdecimal"
@@ -109,6 +118,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
+
+[[package]]
 name = "powerfmt"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -124,8 +139,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "qubit-atomic"
+version = "0.19.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8ae637ccfde72033dcc98ac8545f405e7bbe24ce77932aa07acb737d6973a31"
+dependencies = [
+ "arc-swap",
+ "portable-atomic",
+]
+
+[[package]]
 name = "qubit-validation-rules"
-version = "0.2.2"
+version = "0.3.9"
 dependencies = [
  "bigdecimal",
  "fluent-uri",
@@ -138,11 +163,12 @@ dependencies = [
 
 [[package]]
 name = "qubit-validator"
-version = "0.1.3"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53f495dec6e443e77cbff9e0bfa054a4676497b063cf9179e5b55f470c806d86"
+checksum = "b8be6366c2bbc7a5f3eae11067fc062be4051509b44d2d15ba5e6d3ef6c12071"
 dependencies = [
  "inventory",
+ "qubit-atomic",
  "thiserror",
 ]
 

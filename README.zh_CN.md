@@ -3,7 +3,7 @@
 [![Rust CI](https://github.com/qubit-ltd/rs-validation-rules/actions/workflows/ci.yml/badge.svg)](https://github.com/qubit-ltd/rs-validation-rules/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://qubit-ltd.github.io/rs-validation-rules/coverage-badge.json)](https://qubit-ltd.github.io/rs-validation-rules/coverage/)
 [![Crates.io](https://img.shields.io/crates/v/qubit-validation-rules.svg?color=blue)](https://crates.io/crates/qubit-validation-rules)
-[![Rust](https://img.shields.io/badge/rust-1.94+-blue.svg?logo=rust)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.100.1+-blue.svg?logo=rust)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![English Document](https://img.shields.io/badge/Document-English-blue.svg)](README.md)
 
@@ -17,12 +17,12 @@ scheme 和目标地址仍由应用决定。
 
 ## 安装
 
-在应用的 `Cargo.toml` 中加入两个 crate；最低 Rust 版本为 1.94：
+在应用的 `Cargo.toml` 中加入两个 crate；最低 Rust 版本为 1.100.1：
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.2"
-qubit-validator = "0.1"
+qubit-validation-rules = "^0.3"
+qubit-validator = "^0.2"
 ```
 
 需要额外的规则族或全局自动发现时，启用下文对应的 feature。
@@ -134,7 +134,6 @@ crate 被链接；若代码中已有其他实际的规则 crate 引用，则无�
   feature 选择。
 - [Decimal 接入示例](doc/user_guide.zh_CN.md#decimal-接入示例)
 - [时间精度接入示例](doc/user_guide.zh_CN.md#时间精度接入示例)
-- [time 0.1 到 0.2 迁移](doc/user_guide.zh_CN.md#时间迁移)
 - [身份证事实接入示例](doc/user_guide.zh_CN.md#身份证事实接入示例)
 - 运行 `cargo doc --all-features --no-deps --open`，在本地生成并打开 API 文档。
 - [English documentation](README.md)

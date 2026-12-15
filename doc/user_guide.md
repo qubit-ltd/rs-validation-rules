@@ -3,7 +3,7 @@
 [简体中文](user_guide.zh_CN.md) | [README](../README.md)
 
 This guide is for Rust application developers using `qubit-validation-rules`
-0.2 with `qubit-validator` 0.1. It explains how to choose typed rules for
+0.3 with `qubit-validator` 0.2. It explains how to choose typed rules for
 fixed application logic and registry rules when rule IDs or parameters come
 from configuration.
 
@@ -52,13 +52,13 @@ safe for the service.
 
 ## Installation and Minimal Configuration
 
-Add both crates to the application manifest. The package requires Rust 1.94 or
+Add both crates to the application manifest. The package requires Rust 1.100.1 or
 later.
 
 ```toml
 [dependencies]
-qubit-validation-rules = "0.2"
-qubit-validator = "0.1"
+qubit-validation-rules = "^0.3"
+qubit-validator = "^0.2"
 ```
 
 ## Core Workflow
@@ -173,8 +173,8 @@ their corresponding feature. The manifest below maps the application's
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["inventory"] }
-qubit-validator = "0.1"
+qubit-validation-rules = { version = "^0.3", features = ["inventory"] }
+qubit-validator = "^0.2"
 
 [features]
 inventory = ["qubit-validation-rules/inventory"]
@@ -234,8 +234,8 @@ Add these dependencies to the application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["decimal"] }
-qubit-validator = "0.1"
+qubit-validation-rules = { version = "^0.3", features = ["decimal"] }
+qubit-validator = "^0.2"
 bigdecimal = "0.4"
 
 [features]
@@ -319,8 +319,8 @@ Add these dependencies to `Cargo.toml`:
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["time"] }
-qubit-validator = "0.1"
+qubit-validation-rules = { version = "^0.3", features = ["time"] }
+qubit-validator = "^0.2"
 time = { version = "^0.3", default-features = false, features = ["std"] }
 
 [features]
@@ -392,30 +392,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn main() {}
 ```
 
-#### Time migration
-
-Version 0.2 uses types from the `time` crate in place of the Chrono types used
-by version 0.1:
-
-| Version 0.1 | Version 0.2 |
-| --- | --- |
-| `chrono::NaiveTime` | `time::Time` |
-| `chrono::NaiveDateTime` | `time::PrimitiveDateTime` |
-| `chrono::DateTime<Utc>` | `time::UtcDateTime` |
-| `birth_date(): chrono::NaiveDate` | `birth_date(): time::Date` |
-
-The stable `ids::TIME_PRECISION` identifier and precision tokens
-(`second`, `millisecond`, `microsecond`, `nanosecond`) are unchanged. A dynamic
-binding uses the input type's `TypeId`, so update its `InputType` to the new
-type. To accept an offset timestamp, call
-`OffsetDateTime::checked_to_utc()` and handle conversion failure before
-validation. `Time` does not represent leap seconds with extended nanoseconds.
-Validation remains exact: it does not round values or adjust dates.
-The [`time` tests](../tests/time/time_precision_tests.rs) show direct validation
-and dynamic binding with the `UtcDateTime` `TypeId`; the
-[`identity` parser](../src/internal/china_identity/china_identity18_structure/china_identity18_structure.rs)
-provides `birth_date(): time::Date`.
-
 ### Identity facts integration example
 
 An application may need facts encoded in an 18-character mainland China
@@ -432,7 +408,7 @@ Add this dependency to `Cargo.toml`:
 
 ```toml
 [dependencies]
-qubit-validation-rules = { version = "0.2", features = ["china-identity"] }
+qubit-validation-rules = { version = "^0.3", features = ["china-identity"] }
 
 [features]
 china-identity = ["qubit-validation-rules/china-identity"]
