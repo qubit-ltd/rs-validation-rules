@@ -19,8 +19,8 @@ use qubit_validator::Validator;
 #[cfg(feature = "china-identity")]
 #[test]
 fn test_china_identity_structure_accepts_zero_region_code() {
-    // This satisfies the structural checks; it does not establish a valid issued
-    // credential.
+    // This satisfies the structural checks; it does not establish a valid
+    // issued credential.
     let structurally_valid = "000000194912310027";
     let facts = ChinaIdentity18Structure::parse(structurally_valid)
         .expect("zero region code does not invalidate the structure");
